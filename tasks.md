@@ -1,6 +1,7 @@
 # レポート作成タスクリスト
 
-Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーション開発および仕様書作成）のレポート作成に向けた作業管理リスト。
+Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーション開発および仕様書作成）の作業管理リスト。
+設計（仕様書）から実装・検証を経て、管理者・利用者向けドキュメントの仕上げと提出へ進む工程順で整理している。
 
 - **対象仕様書**: [spec.md](spec.md)
 - **対象システム**:
@@ -10,37 +11,28 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
 
 ## タスクリスト
 
-- [x] 全体構想・実装の整理
+- [x] 1. 全体構想・開発者向け仕様（仮）の策定
    - [x] 対象とする 3 システムの決定（`/classes`, `/backlog`, `/ai-audit`） :thinking:
-   - [x] データ構造・SQLite スキーマ（`sql/*.sql`）および Malloy モデル（`malloy/ai_audit.malloy`）の設計・実装 :computer:
-   - [x] サーバ（`app5.js`）・テンプレート（`views/*.ejs`）・静的ファイル（`public/*`）の実装・`"use strict";` 対応 :computer:
-   - [x] GitHub リポジトリ（`origin/main`）へのソースコード登録 :computer:
-- [x] 開発者向けドキュメントの作業（第3部）
-   - [x] 対象とするシステムの決定 :thinking:
-   - [x] データ構造の決定（`classes`, `backlog`, `ai_models`, `ai_audits`） :thinking:
-   - [x] ページ構造・ページ遷移の検討（統一 CRUD 遷移・確認画面・エラー応答） :thinking:
-   - [x] HTTPメソッドとリソース名の決定（`keiyo2` との差異理由を含む） :thinking:
-   - [x] ドキュメントの構成の検討 :thinking:
-   - [x] 概要およびリポジトリ全体構成の記述 :writing_hand:
-   - [x] HTTPメソッドとリソース名一覧の記述 :writing_hand:
-   - [x] データ構造の記述 :writing_hand:
-   - [x] ページ遷移図の作成（Mermaid） :writing_hand:
-   - [x] ページ構造・遷移トリガー（クリック箇所やフォーム送信）と遷移後表示内容の明記 :writing_hand:
-   - [x] リソースごとの機能の詳細の追記・精査 :writing_hand:
-   - [x] 授業で説明していない技術の概要と採用理由の記載 :writing_hand:
-- [x] 管理者向けドキュメントの作業（第2部）
-   - [x] インストールから起動までの手順確認（`npm install`, `npm start`） :computer:
-   - [x] インストール方法の記述 :writing_hand:
-   - [x] 起動方法・停止方法の記述 :writing_hand:
-   - [x] 起動できない場合・エラー時の対処（`EADDRINUSE`、400 / 404 / 500） :writing_hand:
-   - [x] 分かっている不具合・制約事項の整理と追記 :writing_hand:
-- [ ] 利用者向けドキュメントの作業（第1部）
-   - [x] 構成の検討（代表システム `/classes` を中心に記載） :thinking:
-   - [x] 概要・利用前の準備 :writing_hand:
-   - [x] 使用できる機能（一覧表示・絞り込み・詳細・追加・編集・削除） :writing_hand:
-   - [ ] スクリーンショットの取得・保存と整理 :computer:
-   - [ ] 起動画面・一覧・詳細・追加・削除・編集の画面イメージの組み込み :writing_hand:
-- [ ] 最終確認・提出
-   - [x] 実装（`app5.js` 等）と `spec.md` の最終整合確認 :computer:
+   - [x] 仕様書全体構成（3部構成）および共通設計方針（リソース名・遷移の統一）の策定（#18） :writing_hand:
+   - [x] 各システムのデータ構造・HTTP メソッド・ページ構造・画面遷移図の設計（#20, #26, #36） :thinking:
+   - [x] 第10回講義要件（REST API 外し・`keiyo2` 差異理由・SSR 遷移図の厳密化）の反映（#33, #34, #35） :writing_hand:
+   - [x] 授業で説明していない技術の概要と採用理由の記載（`node:sqlite`, SQL, Malloy, DuckDB） :writing_hand:
+- [ ] 2. プログラム実装・動作確認（仕様に基づく開発と反復改善）
+   - [x] 授業サンプルの実装・動作確認（`janken2`, `/keiyo`, `/keiyo2` CRUD：#2, #12, #13, #31） :computer:
+   - [x] S1（`/classes`）実装：一覧・追加（#4〜#10）→ 絞り込み・サマリ（#22）→ SQLite 永続化（#24）→ SSR フォーム統一（#35） :computer:
+   - [x] S2（`/backlog`）実装：SQLite 永続化・CRUD・絞り込み（#28）→ SSR フォーム CRUD 統一（#35） :computer:
+   - [x] S3（`/ai-audit`）実装：SQLite `JOIN`・SSR CRUD（#37）→ Malloy + 常駐 DuckDB クロス集計・500 エラーハンドラ（#44） :computer:
+   - [x] 全体のリファクタリング・堅牢化：DB 保存先 `data/` 統一（#39）、未使用コード削除（#40）、SQL 外出し・共通エラー画面（#41）、複合 `UNIQUE` 制約（#42） :computer:
+   - [x] 初期データの検証・刷新（実測時間割・実作品名・最新モデル単価：#48） :computer:
+   - [ ] `/keiyo2` 配列外アクセスおよび 500 エラー戻り先バグの修正（PR #49 マージ待ち） :computer:
+   - [ ] プラン体系調査反映・単価 `1M` 表記削除・全アプリ UI 洗練（PR #50 マージ待ち） :computer:
+   - [x] `app5.js` 先頭 `"use strict";` 設定および各ルートの動作確認 :computer:
+- [ ] 3. 仕様書（第1部〜第3部）の最終仕上げ
+   - [x] 開発者向け仕様書（第3部）：SQL 外出し・OLAP 仕様・遷移トリガー・機能詳細の反映（#43, #45, #47, #48） :writing_hand:
+   - [x] 管理者向け仕様書（第2部）：インストール・起動/停止・DB 永続化・既知の制約事項の記述（#18, #44, #47） :writing_hand:
+   - [x] 利用者向け仕様書（第1部）：代表システム `/classes` の操作手順・入力制限の記述（#18） :writing_hand:
+   - [ ] 利用者向け仕様書用のスクリーンショット取得・保存と画面イメージ組み込み :computer:
+- [ ] 4. 最終確認・提出
+   - [x] 実装（`app5.js` 等）と `spec.md` の整合確認 :computer:
    - [ ] GitHub 上での Markdown / Mermaid 表示確認 :computer:
    - [ ] レポート提出（ソースコードリポジトリ URL 記載を含む） :tada:
