@@ -247,22 +247,31 @@ const { db, exists: dbExists } = openSqliteDb("TIMETABLE_DB_PATH", "timetable.db
 
 const INITIAL_CLASSES = [
   {
-    course: "Webプログラミング",
-    day: "金",
-    period: "3-4限",
-    room: "7104",
-    teacher: "須田 博之",
-    credits: 2,
-    memo: "Node.js / Express / REST API を用いた Web アプリケーション開発"
-  },
-  {
-    course: "情報ネットワーク",
-    day: "金",
-    period: "2-3限",
+    course: "キャリアデザイン１",
+    day: "月",
+    period: "1-2限",
     room: "1231",
     teacher: "",
     credits: 2,
-    memo: "TCP/IP やルーティングなどネットワークの基礎を学ぶ"
+    memo: "１２号館３階教室兼実習室１（情報工学科）"
+  },
+  {
+    course: "データ通信",
+    day: "火",
+    period: "1-2限",
+    room: "3212",
+    teacher: "",
+    credits: 2,
+    memo: "３２１２演習室（情報工学科・インターネット系科目）"
+  },
+  {
+    course: "データサイエンス",
+    day: "火",
+    period: "6-7限",
+    room: "3212",
+    teacher: "",
+    credits: 2,
+    memo: "３２１２演習室（情報工学科）"
   },
   {
     course: "アジャイルワーク１",
@@ -271,25 +280,34 @@ const INITIAL_CLASSES = [
     room: "7212",
     teacher: "",
     credits: 2,
-    memo: "チーム開発と反復的なソフトウェア開発プロセスの実践"
+    memo: "７２２演習室（情報工学科・プログラミング演習１）"
   },
   {
-    course: "建築構造材料",
-    day: "金",
+    course: "微分積分",
+    day: "木",
     period: "2-3限",
-    room: "1102",
+    room: "8108",
     teacher: "",
     credits: 2,
-    memo: "建築に用いる構造材料の性質と設計上の扱い"
+    memo: "８１０８講義室（情報工学科 aクラス）"
   },
   {
-    course: "AI・プログラミング基礎演習",
+    course: "Webプログラミング",
     day: "金",
-    period: "7-8限",
-    room: "8103",
+    period: "3-4限",
+    room: "7104",
+    teacher: "須田 博之",
+    credits: 2,
+    memo: "７１０４演習室　新習志野（Node.js / Express による Web アプリケーション開発）"
+  },
+  {
+    course: "教育原理",
+    day: "土",
+    period: "6-7限",
+    room: "611",
     teacher: "",
     credits: 2,
-    memo: "プログラミングとデータ処理の基礎演習"
+    memo: "６１１講義室（教職科目）"
   }
 ];
 
