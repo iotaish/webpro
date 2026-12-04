@@ -247,22 +247,31 @@ const { db, exists: dbExists } = openSqliteDb("TIMETABLE_DB_PATH", "timetable.db
 
 const INITIAL_CLASSES = [
   {
-    course: "Webプログラミング",
-    day: "金",
-    period: "3-4限",
-    room: "7104",
-    teacher: "須田 博之",
-    credits: 2,
-    memo: "Node.js / Express / REST API を用いた Web アプリケーション開発"
-  },
-  {
-    course: "情報ネットワーク",
-    day: "金",
-    period: "2-3限",
+    course: "キャリアデザイン１",
+    day: "月",
+    period: "1-2限",
     room: "1231",
     teacher: "",
     credits: 2,
-    memo: "TCP/IP やルーティングなどネットワークの基礎を学ぶ"
+    memo: "１２号館３階教室兼実習室１（情報工学科）"
+  },
+  {
+    course: "データ通信",
+    day: "火",
+    period: "1-2限",
+    room: "3212",
+    teacher: "",
+    credits: 2,
+    memo: "３２１２演習室（情報工学科・インターネット系科目）"
+  },
+  {
+    course: "データサイエンス",
+    day: "火",
+    period: "6-7限",
+    room: "3212",
+    teacher: "",
+    credits: 2,
+    memo: "３２１２演習室（情報工学科）"
   },
   {
     course: "アジャイルワーク１",
@@ -271,25 +280,34 @@ const INITIAL_CLASSES = [
     room: "7212",
     teacher: "",
     credits: 2,
-    memo: "チーム開発と反復的なソフトウェア開発プロセスの実践"
+    memo: "７２２演習室（情報工学科・プログラミング演習１）"
   },
   {
-    course: "建築構造材料",
-    day: "金",
+    course: "微分積分",
+    day: "木",
     period: "2-3限",
-    room: "1102",
+    room: "8108",
     teacher: "",
     credits: 2,
-    memo: "建築に用いる構造材料の性質と設計上の扱い"
+    memo: "８１０８講義室（情報工学科 aクラス）"
   },
   {
-    course: "AI・プログラミング基礎演習",
+    course: "Webプログラミング",
     day: "金",
-    period: "7-8限",
-    room: "8103",
+    period: "3-4限",
+    room: "7104",
+    teacher: "須田 博之",
+    credits: 2,
+    memo: "７１０４演習室　新習志野（Node.js / Express による Web アプリケーション開発）"
+  },
+  {
+    course: "教育原理",
+    day: "土",
+    period: "6-7限",
+    room: "611",
     teacher: "",
     credits: 2,
-    memo: "プログラミングとデータ処理の基礎演習"
+    memo: "６１１講義室（教職科目）"
   }
 ];
 
@@ -518,13 +536,13 @@ const INITIAL_BACKLOG = [
     memo: "HTTPメソッドとREST設計の基礎理解のため読了"
   },
   {
-    title: "積読中のSF長編小説",
+    title: "三体",
     type: "書籍",
     platform: "文庫",
     yearsStacked: 3,
     estimatedHours: 15,
     status: "断念",
-    memo: "序盤で止まったまま別作品へ移行"
+    memo: "序盤の登場人物・用語の整理で止まったまま別作品へ移行"
   }
 ];
 
@@ -752,62 +770,144 @@ app.post("/backlog/delete/:id", (req, res) => {
 const { db: aiAuditDb, exists: aiAuditDbExists } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
 
 const INITIAL_AI_MODELS = [
-  { provider: "OpenAI", modelName: "GPT-5.2", grade: "Frontier", inputPricePer1M: 1.75, outputPricePer1M: 14.0 },
-  { provider: "OpenAI", modelName: "GPT-5 mini", grade: "Mini", inputPricePer1M: 0.25, outputPricePer1M: 2.0 },
-  { provider: "Anthropic", modelName: "Claude Opus 4.5", grade: "Frontier", inputPricePer1M: 5.0, outputPricePer1M: 25.0 },
-  { provider: "Anthropic", modelName: "Claude Sonnet 4.5", grade: "Standard", inputPricePer1M: 3.0, outputPricePer1M: 15.0 },
-  { provider: "Google", modelName: "Gemini 2.5 Pro", grade: "Standard", inputPricePer1M: 1.25, outputPricePer1M: 10.0 },
-  { provider: "Google", modelName: "Gemini 2.5 Flash", grade: "Mini", inputPricePer1M: 0.15, outputPricePer1M: 0.6 }
+  { provider: "OpenAI", modelName: "GPT-6.2 Astra", grade: "Frontier", inputPricePer1M: 8.0, outputPricePer1M: 40.0 },
+  { provider: "OpenAI", modelName: "GPT-6.2 Sol", grade: "Standard", inputPricePer1M: 2.0, outputPricePer1M: 10.0 },
+  { provider: "OpenAI", modelName: "GPT-6 Luna", grade: "Mini", inputPricePer1M: 0.1, outputPricePer1M: 0.5 },
+  { provider: "Anthropic", modelName: "Claude Opus 5.5", grade: "Frontier", inputPricePer1M: 4.0, outputPricePer1M: 20.0 },
+  { provider: "Anthropic", modelName: "Claude Sonnet 5.5", grade: "Standard", inputPricePer1M: 2.0, outputPricePer1M: 10.0 },
+  { provider: "Anthropic", modelName: "Claude Haiku 5.5", grade: "Mini", inputPricePer1M: 0.1, outputPricePer1M: 0.5 },
+  { provider: "Google", modelName: "Gemini 4 Carbon", grade: "Frontier", inputPricePer1M: 4.0, outputPricePer1M: 20.0 },
+  { provider: "Google", modelName: "Gemini 4 Hydrogen", grade: "Standard", inputPricePer1M: 1.5, outputPricePer1M: 7.5 },
+  { provider: "Google", modelName: "Gemini 3.8 Flash", grade: "Mini", inputPricePer1M: 0.75, outputPricePer1M: 3.75 },
+  { provider: "Mistral", modelName: "Mistral Large 4", grade: "Frontier", inputPricePer1M: 1.36, outputPricePer1M: 4.18 },
+  { provider: "Mistral", modelName: "Codestral", grade: "Standard", inputPricePer1M: 0.3, outputPricePer1M: 0.9 },
+  { provider: "Mistral", modelName: "Mistral Small 4", grade: "Mini", inputPricePer1M: 0.15, outputPricePer1M: 0.6 },
+  { provider: "Amazon", modelName: "Amazon Ergo", grade: "Frontier", inputPricePer1M: 1.0, outputPricePer1M: 3.0 },
+  { provider: "Amazon", modelName: "Amazon Nova 2 Pro", grade: "Standard", inputPricePer1M: 1.25, outputPricePer1M: 10.0 },
+  { provider: "Amazon", modelName: "Amazon Nova 2 Lite", grade: "Mini", inputPricePer1M: 0.3, outputPricePer1M: 2.5 },
+  { provider: "NVIDIA", modelName: "Nemotron 3 Ultra", grade: "Frontier", inputPricePer1M: 0.5, outputPricePer1M: 2.2 },
+  { provider: "NVIDIA", modelName: "Nemotron 3.5 Lightning", grade: "Mini", inputPricePer1M: 0.05, outputPricePer1M: 0.2 },
+  { provider: "Sakana AI", modelName: "Fugu Ultra v2.0", grade: "Frontier", inputPricePer1M: 5.0, outputPricePer1M: 30.0 },
+  { provider: "Sakana AI", modelName: "Sakana Namazu", grade: "Standard", inputPricePer1M: 1.9, outputPricePer1M: 6.0 },
+  { provider: "DeepSeek", modelName: "DeepSeek V4 Pro", grade: "Frontier", inputPricePer1M: 1.32, outputPricePer1M: 3.96 },
+  { provider: "DeepSeek", modelName: "DeepSeek V4.1 Flash", grade: "Mini", inputPricePer1M: 0.15, outputPricePer1M: 0.6 },
+  { provider: "Qwen", modelName: "Qwen4-Max", grade: "Frontier", inputPricePer1M: 1.5, outputPricePer1M: 4.5 },
+  { provider: "Qwen", modelName: "Qwen3.8-27B", grade: "Mini", inputPricePer1M: 0.15, outputPricePer1M: 1.88 },
+  { provider: "Zhipu", modelName: "GLM-5.4", grade: "Frontier", inputPricePer1M: 1.4, outputPricePer1M: 4.4 },
+  { provider: "Meta", modelName: "Muse Wonder", grade: "Frontier", inputPricePer1M: 4.0, outputPricePer1M: 20.0 },
+  { provider: "Meta", modelName: "Muse Spark", grade: "Standard", inputPricePer1M: 1.25, outputPricePer1M: 4.25 },
+  { provider: "Meta", modelName: "Muse Ember", grade: "Mini", inputPricePer1M: 0.1, outputPricePer1M: 0.5 },
+  { provider: "Meta", modelName: "Llama 4 Maverick", grade: "Standard", inputPricePer1M: 0.2, outputPricePer1M: 0.8 }
 ];
 
 const INITIAL_AI_AUDITS = [
   {
     serviceName: "ChatGPT Plus",
-    modelId: 1,
+    modelId: 2,
     billingCycle: "月額",
     contractFeeUsd: 20,
-    inputTokensM: 4.5,
-    outputTokensM: 1.2,
+    inputTokensM: 3.5,
+    outputTokensM: 1.8,
     status: "継続中",
     memo: "日常の設計相談・コードレビューで活用"
   },
   {
+    serviceName: "ChatGPT Pro 100",
+    modelId: 1,
+    billingCycle: "月額",
+    contractFeeUsd: 100,
+    inputTokensM: 4.0,
+    outputTokensM: 2.0,
+    status: "継続中",
+    memo: "深い推論・調査や Codex による自律開発で活用"
+  },
+  {
     serviceName: "Claude Max",
-    modelId: 3,
+    modelId: 4,
     billingCycle: "月額",
     contractFeeUsd: 100,
     inputTokensM: 6.0,
-    outputTokensM: 1.5,
+    outputTokensM: 2.2,
     status: "要見直し",
     memo: "高負荷コーディング利用、Pro へのダウングレード候補"
   },
   {
     serviceName: "Google AI Pro (年額)",
-    modelId: 5,
+    modelId: 8,
     billingCycle: "年額",
-    contractFeeUsd: 240,
+    contractFeeUsd: 239.88,
     inputTokensM: 8.0,
-    outputTokensM: 1.8,
+    outputTokensM: 2.0,
     status: "継続中",
-    memo: "年額プランを月額 $20 相当で正規化"
+    memo: "年額プランを月額 $19.99 相当で正規化"
   },
   {
-    serviceName: "OpenAI API (Mini 検証)",
-    modelId: 2,
+    serviceName: "Mistral Vibe Pro",
+    modelId: 10,
+    billingCycle: "月額",
+    contractFeeUsd: 14.99,
+    inputTokensM: 6.0,
+    outputTokensM: 2.5,
+    status: "継続中",
+    memo: "EU 圏発の高速チャット・コード生成環境として併用"
+  },
+  {
+    serviceName: "Amazon Bedrock (Amazon Ergo)",
+    modelId: 13,
     billingCycle: "従量のみ",
     contractFeeUsd: 0,
-    inputTokensM: 12.0,
+    inputTokensM: 9.0,
     outputTokensM: 3.0,
     status: "継続中",
-    memo: "定額なしの純粋 API 従量利用"
+    memo: "AWS re:Invent 発表のオープンウェイトモデルを API 検証"
+  },
+  {
+    serviceName: "NVIDIA NIM (Nemotron 3 Ultra)",
+    modelId: 16,
+    billingCycle: "従量のみ",
+    contractFeeUsd: 0,
+    inputTokensM: 14.0,
+    outputTokensM: 4.0,
+    status: "継続中",
+    memo: "サーバーレス推論プロバイダ経由での大規模 MoE 検証"
+  },
+  {
+    serviceName: "Sakana API (Namazu)",
+    modelId: 19,
+    billingCycle: "従量のみ",
+    contractFeeUsd: 0,
+    inputTokensM: 5.0,
+    outputTokensM: 1.5,
+    status: "継続中",
+    memo: "日本語特化エージェント・調査タスクの従量利用"
+  },
+  {
+    serviceName: "DeepSeek API (V4 Pro)",
+    modelId: 20,
+    billingCycle: "従量のみ",
+    contractFeeUsd: 0,
+    inputTokensM: 10.0,
+    outputTokensM: 3.0,
+    status: "継続中",
+    memo: "定額なしのオープンウェイト系 API 従量利用"
+  },
+  {
+    serviceName: "Meta Model API (Muse Spark)",
+    modelId: 26,
+    billingCycle: "従量のみ",
+    contractFeeUsd: 0,
+    inputTokensM: 6.0,
+    outputTokensM: 2.0,
+    status: "継続中",
+    memo: "Meta Muse シリーズの標準 API 従量利用"
   },
   {
     serviceName: "Claude Pro",
-    modelId: 4,
+    modelId: 5,
     billingCycle: "月額",
     contractFeeUsd: 20,
-    inputTokensM: 0.8,
-    outputTokensM: 0.2,
+    inputTokensM: 1.5,
+    outputTokensM: 0.4,
     status: "解約候補",
     memo: "利用頻度が低下しているため API 従量移行を検討"
   }

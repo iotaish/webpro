@@ -70,7 +70,7 @@
 | 科目名 | `course` | 必須 | テキスト | 前後空白除去後に空文字不可 |
 | 曜日 | `day` | 必須 | セレクト | `月` / `火` / `水` / `木` / `金` / `土` のみ許可（新規フォーム初期値: `金`） |
 | 時限 | `period` | 必須 | テキスト | 前後空白除去後に空文字不可（例: `2-3限`） |
-| 教室 | `room` | 必須 | テキスト | 前後空白除去後に空文字不可（例: `1102`） |
+| 教室 | `room` | 必須 | テキスト | 前後空白除去後に空文字不可（例: `7104`） |
 | 担当教員 | `teacher` | 任意 | テキスト | 未入力時は空文字 |
 | 単位数 | `credits` | 任意（実質整数） | 数値 | `1`〜`10` の整数（未指定・空文字時は初期値 `2`） |
 | メモ | `memo` | 任意 | テキストエリア | 講義概要・自由記述 |
@@ -117,7 +117,7 @@
    - OLTP（永続化・CRUD）には `node:sqlite`（`DatabaseSync`）を用いて `data/ai_audit.db`（環境変数 `AI_AUDIT_DB_PATH` でパス変更可）にモデル単価マスタ（`ai_models`）および監査対象データ（`ai_audits`）を永続化する。
    - OLAP（プロバイダ × モデル階級クロス集計）には常駐インメモリ DuckDB（`:memory:`、ディスク非保存）と Malloy（`malloy/ai_audit.malloy`）を用い、更新時は変更 ID のみをバックグラウンドで差分同期する。
 - **既存 DB 非初期化ルール（共通）**:
-   - 起動時に `.db` ファイルが**存在しない場合のみ**、テーブルの作成と初期データ（`classes` / `backlog` / `ai_audits` 各 5 件、`ai_models` 6 件）の投入を行う。
+   - 起動時に `.db` ファイルが**存在しない場合のみ**、テーブルの作成と初期データ（`classes` 7 件、`backlog` 5 件、`ai_audits` 11 件、`ai_models` 28 件）の投入を行う。
    - すでに `.db` ファイルが存在する場合は、レコード件数が 0 件（全件削除済み）であっても再初期化や初期データの再投入を行わず、既存データをそのまま読み込む。
 
 ### 2.4. 運用監視とトラブルシューティング
@@ -135,7 +135,7 @@
 ### 2.5. 既知の制約事項・留意点
 
 - **絞り込み状態の非引き継ぎ**: 一覧画面で絞り込み（クエリパラメータ）を指定した状態から詳細・編集・削除を実行し、処理後に一覧へリダイレクトした場合は、初期一覧（絞り込み解除状態 `/<resource>`）が表示される。
-- **新規登録フォームのモデル選択肢（`/ai-audit`）**: `public/ai_audit_add.html` は静的 HTML のため、利用モデル選択肢は初期マスタ（`ai_models` の 6 件）と同期している（編集画面 `views/ai_audit_edit.ejs` は DB の `ai_models` から動的に描画する）。
+- **新規登録フォームのモデル選択肢（`/ai-audit`）**: `public/ai_audit_add.html` は静的 HTML のため、利用モデル選択肢は初期マスタ（`ai_models` の 28 件）と同期している（編集画面 `views/ai_audit_edit.ejs` は DB の `ai_models` から動的に描画する）。
 - **OLAP クロス集計のメモリ保持（`/ai-audit`）**: 常駐 DuckDB は `:memory:` で動作するため永続化されず、サーバ起動時および登録・更新・削除のたびに SQLite からインメモリへ同期する。
 
 ---
@@ -394,8 +394,8 @@ flowchart LR
    | フィールド | 型（SQLite 型） | 説明 |
    | --- | --- | --- |
    | `id` | `number`（`INTEGER PRIMARY KEY AUTOINCREMENT`） | モデル ID（主キー） |
-   | `provider` | `string`（`TEXT NOT NULL`） | プロバイダ（`OpenAI` / `Anthropic` / `Google`） |
-   | `modelName` | `string`（`TEXT NOT NULL`） | モデル名（例: `GPT-5.2`, `Claude Sonnet 4.5`） |
+   | `provider` | `string`（`TEXT NOT NULL`） | プロバイダ（`OpenAI` / `Anthropic` / `Google` / `Mistral` / `Amazon` / `NVIDIA` / `Sakana AI` / `DeepSeek` / `Qwen` / `Zhipu` / `Meta`） |
+   | `modelName` | `string`（`TEXT NOT NULL`） | モデル名（例: `GPT-6.2 Astra`, `Claude Sonnet 5.5`, `Mistral Large 4`, `Amazon Ergo`, `Nemotron 3 Ultra`, `Sakana Namazu`, `Muse Spark`） |
    | `grade` | `string`（`TEXT NOT NULL`） | モデル階級（`Frontier` / `Standard` / `Mini`） |
    | `inputPricePer1M` | `number`（`REAL NOT NULL`） | 入力単価（USD / 100万トークン） |
    | `outputPricePer1M` | `number`（`REAL NOT NULL`） | 出力単価（USD / 100万トークン） |
