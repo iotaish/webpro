@@ -132,6 +132,12 @@
 - **サーバ内部エラー（`500 Internal Server Error`）**:
    - 予期しない例外発生時は末尾の共通エラーハンドラで捕捉し、`views/error.ejs` を返す。
 
+### 2.5. 既知の制約事項・留意点
+
+- **絞り込み状態の非引き継ぎ**: 一覧画面で絞り込み（クエリパラメータ）を指定した状態から詳細・編集・削除を実行し、処理後に一覧へリダイレクトした場合は、初期一覧（絞り込み解除状態 `/<resource>`）が表示される。
+- **新規登録フォームのモデル選択肢（`/ai-audit`）**: `public/ai_audit_add.html` は静的 HTML のため、利用モデル選択肢は初期マスタ（`ai_models` の 6 件）と同期している（編集画面 `views/ai_audit_edit.ejs` は DB の `ai_models` から動的に描画する）。
+- **OLAP クロス集計のメモリ保持（`/ai-audit`）**: 常駐 DuckDB は `:memory:` で動作するため永続化されず、サーバ起動時および登録・更新・削除のたびに SQLite からインメモリへ同期する。
+
 ---
 
 ## 第3部 開発者向け仕様
@@ -170,6 +176,10 @@
 4. **SQL の外部管理と OLTP / OLAP 分離**:
    - SQL 文を `sql/*.sql` に外出しし、起動時に `loadSqlQueries()` で読み込んで `db.prepare()` に位置パラメータを渡すことで、JS と SQL の責務分離および SQL インジェクション防止を両立している。
    - `/ai-audit` のクロス集計は `malloy/ai_audit.malloy` と常駐インメモリ DuckDB に分離し、登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期している。
+5. **共通のページ遷移トリガーと操作後の表示内容（PRG パターン）**:
+   - 一覧画面からは、上部の追加ボタン（`GET /:resource/create`）、テーブル行内の名称リンクまたは「詳細」ボタン（`GET /:resource/:id`）、「編集」ボタン（`GET /:resource/edit/:id`）、「削除」ボタン（`GET /:resource/delete/:id`）をクリックして各画面へ遷移する。
+   - 新規登録（`POST /:resource`）および削除実行（`POST /:resource/delete/:id`）の成功時は `302` リダイレクトで一覧画面（`/:resource`）へ遷移し、追加・削除が反映された最新の一覧テーブルとサマリバーを表示する。
+   - 更新実行（`POST /:resource/update/:id`）の成功時は `302` リダイレクトで詳細画面（`/:resource/:id`）へ遷移し、更新後の全項目を表示する。一方で入力不正・重複エラー時は HTTP `400` で編集画面を再描画し、送信値を入力欄に保持したままエラーメッセージを表示する。
 
 ### 3.2. システム1：授業・時間割管理（`/classes`）
 
@@ -193,6 +203,8 @@
 | `credits` | `number`（`INTEGER NOT NULL DEFAULT 2`） | 単位数（`1`〜`10` の整数、未指定時 `2`） |
 | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
+- **一意制約**: `(course, day, period, room)` に複合 `UNIQUE` 制約を設定しており、同一科目名・曜日・時限・教室の重複登録は HTTP `400` エラーとなる。
+
 #### 3.2.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
@@ -206,7 +218,21 @@
 | `GET /classes/delete/:id` | 授業削除確認画面 | パス `id` | HTML（`views/classes_delete.ejs` / 不在時 `404`） |
 | `POST /classes/delete/:id` | 授業削除実行 | パス `id` | 成功時 `/classes` へリダイレクト / 不在時 `404` |
 
-#### 3.2.4. 画面遷移図
+#### 3.2.4. リソースごとの機能詳細・ページ構造
+
+- **一覧・絞り込み（`GET /classes`）**:
+   - **画面構造**: 上部にサマリバー（表示件数・合計単位数）、「＋ 新しい授業を追加する」ボタン、絞り込みフォーム（曜日セレクト `day`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。
+   - **検索仕様**: 曜日の一致判定および `LOWER(course / room / teacher / memo) LIKE ?` による大文字小文字を区別しない部分一致を行い、`id` 昇順で取得する。
+- **新規追加（`GET /classes/create`, `POST /classes`）**:
+   - `GET /classes/create` は `public/classes_add.html` へリダイレクトし、初期値（曜日 `金`、単位数 `2`）付きフォームを表示する。「登録」ボタン送信後はサーバ側バリデーションと複合 `UNIQUE` 制約検証を行い、成功時は `/classes` へリダイレクトして登録済みデータを含む最新一覧を表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
+- **詳細表示（`GET /classes/:id`）**:
+   - 一覧の科目名リンクまたは「詳細」ボタンから遷移し、ID を含む全 8 項目を表形式で表示する。下部に「編集」「削除」「授業一覧に戻る」を配置する。正の整数以外または未登録 ID の場合は `404` 画面を表示する。
+- **編集・更新（`GET /classes/edit/:id`, `POST /classes/update/:id`）**:
+   - 一覧または詳細の「編集」ボタンから遷移し、既存値を初期入力したフォームを表示する。「変更を保存」ボタン送信後、成功時は `/classes/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
+- **削除確認・実行（`GET /classes/delete/:id`, `POST /classes/delete/:id`）**:
+   - 一覧または詳細の「削除」ボタンから遷移し、対象授業の ID・科目名・曜日・時限・教室を確認表示する。「削除する」ボタン送信後に DB から削除し、`/classes` へリダイレクトして削除後の最新一覧を表示する（「キャンセル」で `/classes/:id` へ戻る）。
+
+#### 3.2.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -218,39 +244,39 @@ flowchart LR
   update_proc(["更新処理<br/>POST /classes/update/:id"])
   del_confirm["削除確認<br/>GET /classes/delete/:id"]
   del_proc(["削除処理<br/>POST /classes/delete/:id"])
-  err400["400 エラー"]
+  err400["400 エラー<br/>views/error.ejs"]
   notfound["404 画面"]
 
-  list -->|"絞り込み / クリア"| list
-  list -->|"追加"| create
-  create -->|"一覧に戻る"| list
-  create -->|"登録"| create_proc
-  create_proc -.->|"302"| list
-  create_proc -->|"400"| err400
+  list -->|"絞り込みボタン / 条件クリア"| list
+  list -->|"＋ 新しい授業を追加する"| create
+  create -->|"授業一覧に戻る"| list
+  create -->|"登録ボタン"| create_proc
+  create_proc -.->|"302 最新一覧表示"| list
+  create_proc -->|"400 入力不正・重複"| err400
 
-  list -->|"詳細"| detail
-  detail -->|"一覧に戻る"| list
+  list -->|"科目名リンク / 詳細ボタン"| detail
+  detail -->|"授業一覧に戻る"| list
 
-  list -->|"編集"| edit
-  detail -->|"編集"| edit
+  list -->|"編集ボタン"| edit
+  detail -->|"編集ボタン"| edit
   edit -->|"詳細に戻る"| detail
-  edit -->|"一覧に戻る"| list
-  edit -->|"変更を保存"| update_proc
+  edit -->|"授業一覧に戻る"| list
+  edit -->|"変更を保存ボタン"| update_proc
   update_proc -->|"400 再描画"| edit
-  update_proc -.->|"302"| detail
+  update_proc -.->|"302 更新後詳細表示"| detail
 
-  list -->|"削除"| del_confirm
-  detail -->|"削除"| del_confirm
+  list -->|"削除ボタン"| del_confirm
+  detail -->|"削除ボタン"| del_confirm
   del_confirm -->|"キャンセル"| detail
-  del_confirm -->|"削除する"| del_proc
-  del_proc -.->|"302"| list
+  del_confirm -->|"削除するボタン"| del_proc
+  del_proc -.->|"302 削除後一覧表示"| list
 
   detail -->|"404"| notfound
   edit -->|"404"| notfound
   del_confirm -->|"404"| notfound
   update_proc -->|"404"| notfound
   del_proc -->|"404"| notfound
-  notfound -->|"一覧に戻る"| list
+  notfound -->|"授業一覧に戻る"| list
 ```
 
 ### 3.3. システム2：積みゲー・積読リスト（`/backlog`）
@@ -275,6 +301,8 @@ flowchart LR
 | `status` | `string`（`TEXT NOT NULL DEFAULT '未着手'`） | ステータス（`未着手` / `進行中` / `完了` / `断念`） |
 | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
+- **一意制約**: `(title, type, platform)` に複合 `UNIQUE` 制約を設定しており、同一タイトル・種別・媒体の重複登録は HTTP `400` エラーとなる。
+
 #### 3.3.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
@@ -288,7 +316,21 @@ flowchart LR
 | `GET /backlog/delete/:id` | アイテム削除確認画面 | パス `id` | HTML（`views/backlog_delete.ejs` / 不在時 `404`） |
 | `POST /backlog/delete/:id` | アイテム削除実行 | パス `id` | 成功時 `/backlog` へリダイレクト / 不在時 `404` |
 
-#### 3.3.4. 画面遷移図
+#### 3.3.4. リソースごとの機能詳細・ページ構造
+
+- **一覧・絞り込み（`GET /backlog`）**:
+   - **画面構造**: 上部にサマリバー（表示件数・未消化の想定時間合計）、「＋ 新しいアイテムを追加する」ボタン、絞り込みフォーム（種別セレクト `type`・ステータスセレクト `status`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。
+   - **集計・検索仕様**: サマリの「未消化の想定時間」はステータスが `未着手` または `進行中` のレコードのみを合算する。検索時は種別・ステータスの一致判定に加え、`LOWER(title / platform / memo) LIKE ?` で部分一致検索し、`id` 昇順で取得する。
+- **新規追加（`GET /backlog/create`, `POST /backlog`）**:
+   - `GET /backlog/create` は `public/backlog_add.html` へリダイレクトし、初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）付きフォームを表示する。「登録」ボタン送信後はサーバ側バリデーションと複合 `UNIQUE` 制約検証を行い、成功時は `/backlog` へリダイレクトして最新一覧とサマリを表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
+- **詳細表示（`GET /backlog/:id`）**:
+   - 一覧のタイトルリンクまたは「詳細」ボタンから遷移し、ID を含む全 8 項目を表形式で表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
+- **編集・更新（`GET /backlog/edit/:id`, `POST /backlog/update/:id`）**:
+   - 一覧または詳細の「編集」ボタンから遷移し、既存値を初期入力したフォームを表示する。「変更を保存」ボタン送信後、成功時は `/backlog/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
+- **削除確認・実行（`GET /backlog/delete/:id`, `POST /backlog/delete/:id`）**:
+   - 一覧または詳細の「削除」ボタンから遷移し、対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。「削除する」ボタン送信後に DB から削除し、`/backlog` へリダイレクトして削除後の最新一覧を表示する（「キャンセル」で `/backlog/:id` へ戻る）。
+
+#### 3.3.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -300,32 +342,32 @@ flowchart LR
   update_proc(["更新処理<br/>POST /backlog/update/:id"])
   del_confirm["削除確認<br/>GET /backlog/delete/:id"]
   del_proc(["削除処理<br/>POST /backlog/delete/:id"])
-  err400["400 エラー"]
+  err400["400 エラー<br/>views/error.ejs"]
   notfound["404 画面"]
 
-  list -->|"絞り込み / クリア"| list
-  list -->|"追加"| create
+  list -->|"絞り込みボタン / 条件クリア"| list
+  list -->|"＋ 新しいアイテムを追加する"| create
   create -->|"一覧に戻る"| list
-  create -->|"登録"| create_proc
-  create_proc -.->|"302"| list
-  create_proc -->|"400"| err400
+  create -->|"登録ボタン"| create_proc
+  create_proc -.->|"302 最新一覧表示"| list
+  create_proc -->|"400 入力不正・重複"| err400
 
-  list -->|"詳細"| detail
+  list -->|"タイトルリンク / 詳細ボタン"| detail
   detail -->|"一覧に戻る"| list
 
-  list -->|"編集"| edit
-  detail -->|"編集"| edit
+  list -->|"編集ボタン"| edit
+  detail -->|"編集ボタン"| edit
   edit -->|"詳細に戻る"| detail
   edit -->|"一覧に戻る"| list
-  edit -->|"変更を保存"| update_proc
+  edit -->|"変更を保存ボタン"| update_proc
   update_proc -->|"400 再描画"| edit
-  update_proc -.->|"302"| detail
+  update_proc -.->|"302 更新後詳細表示"| detail
 
-  list -->|"削除"| del_confirm
-  detail -->|"削除"| del_confirm
+  list -->|"削除ボタン"| del_confirm
+  detail -->|"削除ボタン"| del_confirm
   del_confirm -->|"キャンセル"| detail
-  del_confirm -->|"削除する"| del_proc
-  del_proc -.->|"302"| list
+  del_confirm -->|"削除するボタン"| del_proc
+  del_proc -.->|"302 削除後一覧表示"| list
 
   detail -->|"404"| notfound
   edit -->|"404"| notfound
@@ -372,6 +414,8 @@ flowchart LR
    | `status` | `string`（`TEXT NOT NULL DEFAULT '継続中'`） | 監査ステータス（`継続中` / `要見直し` / `解約候補`） |
    | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
+   - **一意制約・外部キー制約**: `FOREIGN KEY (modelId) REFERENCES ai_models(id)` および `(serviceName, modelId, billingCycle)` の複合 `UNIQUE` 制約を設定しており、存在しない `modelId` 指定や同一サービス・モデル・周期の重複登録は HTTP `400` エラーとなる。
+
 3. **正規化・損益計算・Malloy OLAP クロス集計仕様**:
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `ai_audits` と `ai_models` を `modelId = ai_models.id` で結合し、`inputTokensM * inputPricePer1M + outputTokensM * outputPricePer1M` で算出する。
@@ -391,7 +435,21 @@ flowchart LR
 | `GET /ai-audit/delete/:id` | 監査レコード削除確認画面 | パス `id` | HTML（`views/ai_audit_delete.ejs` / 不在時 `404`） |
 | `POST /ai-audit/delete/:id` | 監査レコード削除実行 | パス `id` | 成功時 `/ai-audit` へリダイレクト / 不在時 `404` |
 
-#### 3.4.4. 画面遷移図
+#### 3.4.4. リソースごとの機能詳細・ページ構造
+
+- **一覧・絞り込み・クロス集計（`GET /ai-audit`）**:
+   - **画面構造**: 上部にサマリバー（表示件数・月額定額合計・API理論額合計・差額および損益判定）、「＋ 新しい監査項目を追加する」ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル、その下部に「プロバイダ × モデル階級別 クロス集計」テーブルを配置する。
+   - **集計・検索仕様**: 一覧は `ai_audits` と `ai_models` を `JOIN` し、条件指定時はモデル階級・ステータス一致と `LOWER(serviceName / modelName / provider / memo) LIKE ?` で絞り込む。クロス集計は同一フィルタ条件を Malloy クエリへ渡して常駐インメモリ DuckDB 上で実行する。
+- **新規追加（`GET /ai-audit/create`, `POST /ai-audit`）**:
+   - `GET /ai-audit/create` は `public/ai_audit_add.html` へリダイレクトし、初期値（`modelId=1`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）付きフォームを表示する。「登録」ボタン送信後は `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約検証を行い、成功時は挿入 ID を DuckDB 差分同期キューへ追加した上で `/ai-audit` へリダイレクトし、最新一覧・サマリ・クロス集計を表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
+- **詳細表示（`GET /ai-audit/:id`）**:
+   - 一覧のサービス名リンクまたは「詳細」ボタンから遷移し、`ai_models` と結合したモデル API 単価・月額換算定額・API理論額・差額を含む全項目を表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
+- **編集・更新（`GET /ai-audit/edit/:id`, `POST /ai-audit/update/:id`）**:
+   - 一覧または詳細の「編集」ボタンから遷移し、DB の `ai_models` 一覧を動的に反映した編集フォームを表示する。「変更を保存」ボタン送信後、成功時は対象 ID を DuckDB へ差分同期し `/ai-audit/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
+- **削除確認・実行（`GET /ai-audit/delete/:id`, `POST /ai-audit/delete/:id`）**:
+   - 一覧または詳細の「削除」ボタンから遷移し、対象データの ID・サービス名・利用モデル・月額換算定額・API理論額・監査ステータスを確認表示する。「削除する」ボタン送信後に DB から削除し、対象 ID を DuckDB へ差分同期した上で `/ai-audit` へリダイレクトし削除後の最新一覧と集計を表示する（「キャンセル」で `/ai-audit/:id` へ戻る）。
+
+#### 3.4.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -403,32 +461,32 @@ flowchart LR
   update_proc(["更新処理<br/>POST /ai-audit/update/:id"])
   del_confirm["削除確認<br/>GET /ai-audit/delete/:id"]
   del_proc(["削除処理<br/>POST /ai-audit/delete/:id"])
-  err400["400 エラー"]
+  err400["400 エラー<br/>views/error.ejs"]
   notfound["404 画面"]
 
-  list -->|"絞り込み / クリア"| list
-  list -->|"追加"| create
+  list -->|"絞り込みボタン / 条件クリア"| list
+  list -->|"＋ 新しい監査項目を追加する"| create
   create -->|"一覧に戻る"| list
-  create -->|"登録"| create_proc
-  create_proc -.->|"302"| list
-  create_proc -->|"400"| err400
+  create -->|"登録ボタン"| create_proc
+  create_proc -.->|"302 最新一覧・集計表示"| list
+  create_proc -->|"400 入力不正・重複"| err400
 
-  list -->|"詳細"| detail
+  list -->|"サービス名リンク / 詳細ボタン"| detail
   detail -->|"一覧に戻る"| list
 
-  list -->|"編集"| edit
-  detail -->|"編集"| edit
+  list -->|"編集ボタン"| edit
+  detail -->|"編集ボタン"| edit
   edit -->|"詳細に戻る"| detail
   edit -->|"一覧に戻る"| list
-  edit -->|"変更を保存"| update_proc
+  edit -->|"変更を保存ボタン"| update_proc
   update_proc -->|"400 再描画"| edit
-  update_proc -.->|"302"| detail
+  update_proc -.->|"302 更新後詳細表示"| detail
 
-  list -->|"削除"| del_confirm
-  detail -->|"削除"| del_confirm
+  list -->|"削除ボタン"| del_confirm
+  detail -->|"削除ボタン"| del_confirm
   del_confirm -->|"キャンセル"| detail
-  del_confirm -->|"削除する"| del_proc
-  del_proc -.->|"302"| list
+  del_confirm -->|"削除するボタン"| del_proc
+  del_proc -.->|"302 削除後一覧・集計表示"| list
 
   detail -->|"404"| notfound
   edit -->|"404"| notfound
