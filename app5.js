@@ -536,13 +536,13 @@ const INITIAL_BACKLOG = [
     memo: "HTTPメソッドとREST設計の基礎理解のため読了"
   },
   {
-    title: "積読中のSF長編小説",
+    title: "三体",
     type: "書籍",
     platform: "文庫",
     yearsStacked: 3,
     estimatedHours: 15,
     status: "断念",
-    memo: "序盤で止まったまま別作品へ移行"
+    memo: "序盤の登場人物・用語の整理で止まったまま別作品へ移行"
   }
 ];
 
