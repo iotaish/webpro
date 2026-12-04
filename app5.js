@@ -868,11 +868,11 @@ const INITIAL_AI_AUDITS = [
     serviceName: "Google AI Pro (年額)",
     modelId: 8,
     billingCycle: "年額",
-    contractFeeUsd: 239.88,
+    contractFeeUsd: 199.99,
     inputTokensM: 8.0,
     outputTokensM: 2.0,
     status: "継続中",
-    memo: "年額プランを月額 $19.99 相当で正規化"
+    memo: "年額プラン $199.99 を月額 $16.67 相当で正規化"
   },
   {
     serviceName: "Mistral Vibe Pro",
@@ -925,6 +925,26 @@ const INITIAL_AI_AUDITS = [
     memo: "定額なしのオープンウェイト系 API 従量利用"
   },
   {
+    serviceName: "QwenCloud Standard",
+    modelId: 22,
+    billingCycle: "月額",
+    contractFeeUsd: 18,
+    inputTokensM: 8.0,
+    outputTokensM: 2.0,
+    status: "継続中",
+    memo: "Alibaba Cloud のツール・エージェント向け定額プラン（月 80,000 クレジット）"
+  },
+  {
+    serviceName: "GLM Coding Plan Lite",
+    modelId: 24,
+    billingCycle: "月額",
+    contractFeeUsd: 18,
+    inputTokensM: 6.0,
+    outputTokensM: 2.5,
+    status: "継続中",
+    memo: "IDE・コーディングエージェント向け定額プラン"
+  },
+  {
     serviceName: "Meta Model API (Muse Spark)",
     modelId: 26,
     billingCycle: "従量のみ",
@@ -944,6 +964,20 @@ const INITIAL_AI_AUDITS = [
     status: "解約候補",
     memo: "利用頻度が低下しているため API 従量移行を検討"
   }
+];
+
+const AI_PLAN_CATALOG = [
+  { provider: "OpenAI (ChatGPT)", plans: "Free ($0) / Go ($8) / Plus ($20) / Pro 100 ($100) / Pro 200 ($200) / Pro 500 ($500) / Business ($25)", apiNote: "API 従量課金あり" },
+  { provider: "Anthropic (Claude)", plans: "Free ($0) / Pro ($20, 年額 $200) / Max ($100) / Ultra ($200) / Team ($20〜$25)", apiNote: "API 従量課金あり" },
+  { provider: "Google (Google AI)", plans: "Free ($0) / Plus ($4.99〜$9.99) / Pro ($19.99, 年額 $199.99) / Ultra ($99.99・$199.99)", apiNote: "AI Studio / Vertex AI 従量あり" },
+  { provider: "Mistral (Vibe)", plans: "Vibe Free ($0) / Vibe Pro ($14.99, 学生 $5.99) / Vibe Team ($24.99)", apiNote: "La Plateforme API 従量あり" },
+  { provider: "Sakana AI (Fugu)", plans: "Sakana Chat Free ($0) / Fugu Standard ($20) / Pro ($100) / Max ($200)", apiNote: "Sakana API 従量あり" },
+  { provider: "Zhipu (GLM)", plans: "Web Chat Free ($0) / GLM Coding Lite ($18) / Pro ($80) / Max ($168)", apiNote: "Z.ai API 従量あり" },
+  { provider: "Qwen (Alibaba Cloud)", plans: "QwenWork Plus ($20)・Pro ($40) / QwenCloud Lite ($6)・Essential ($10)・Standard ($18)・Pro ($43) / Coding ($50)", apiNote: "Model Studio 従量あり" },
+  { provider: "DeepSeek", plans: "Web・モバイルチャット Free ($0)（有料個人サブスクなし）", apiNote: "時間帯別ピーク/オフピーク API 従量" },
+  { provider: "Amazon (Bedrock)", plans: "個人向け定額サブスクなし（AWS オンデマンド / Flex / Priority 従量）", apiNote: "Amazon Ergo / Nova 2 従量" },
+  { provider: "NVIDIA", plans: "build.nvidia.com 試用枠 Free（本番 API はパートナー経由）", apiNote: "OpenRouter / DeepInfra 等で従量" },
+  { provider: "Meta", plans: "Meta AI 無料チャット（個人向け定額サブスクなし）", apiNote: "Meta Model API (Muse) / オープンウェイト従量" }
 ];
 
 const AI_AUDIT_SQL = loadSqlQueries("ai_audit.sql");
@@ -1216,6 +1250,7 @@ app.get("/ai-audit", async (req, res, next) => {
     res.render("ai_audit", {
       data: rows,
       crossSummary,
+      planCatalog: AI_PLAN_CATALOG,
       grades: ALLOWED_AI_GRADES,
       statuses: ALLOWED_AI_STATUSES,
       grade: gradeFilter,

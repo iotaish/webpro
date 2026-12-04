@@ -1,0 +1,10 @@
+<header class="top-nav">
+  <div class="top-nav-inner">
+    <a href="/classes" class="brand">WebPro Apps</a>
+    <nav class="nav-links" aria-label="アプリ切り替え">
+      <a href="/classes" <%- active === "classes" ? 'aria-current="page"' : "" %>>授業・時間割</a>
+      <a href="/backlog" <%- active === "backlog" ? 'aria-current="page"' : "" %>>積みゲー・積読</a>
+      <a href="/ai-audit" <%- active === "ai-audit" ? 'aria-current="page"' : "" %>>AIコスト監査</a>
+    </nav>
+  </div>
+</header>

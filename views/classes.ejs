@@ -6,69 +6,93 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
-  <h2>授業一覧</h2>
+  <%- include("_nav", { active: "classes" }) %>
 
-  <%
-    const totalCredits = data.reduce((sum, item) => sum + Number(item.credits || 0), 0);
-  %>
-  <div class="summary-bar">
-    表示件数: <%= data.length %> 件 / 合計単位数: <%= totalCredits %> 単位
-  </div>
+  <main class="container">
+    <%
+      const totalCredits = data.reduce((sum, item) => sum + Number(item.credits || 0), 0);
+    %>
+    <div class="page-header">
+      <div>
+        <h2>授業・時間割一覧</h2>
+        <p class="page-subtitle">履修授業の曜日・時限・教室・単位数・担当教員を管理します。</p>
+      </div>
+      <div class="actions">
+        <a href="/classes/create" class="btn btn-primary">＋ 新しい授業を追加する</a>
+      </div>
+    </div>
 
-  <div class="actions">
-    <a href="/classes/create" class="btn btn-primary">＋ 新しい授業を追加する</a>
-  </div>
+    <section class="kpi-grid" aria-label="サマリ">
+      <div class="kpi-card">
+        <div class="kpi-label">表示件数</div>
+        <div class="kpi-value"><%= data.length %> 件</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">合計単位数</div>
+        <div class="kpi-value"><%= totalCredits %> 単位</div>
+      </div>
+    </section>
 
-  <form action="/classes" method="GET" class="filter-bar">
-    <label for="filter-day">曜日:</label>
-    <select id="filter-day" name="day">
-      <option value="">すべて</option>
-      <% for (let d of days) { %>
-        <option value="<%= d %>" <%= day === d ? "selected" : "" %>><%= d %></option>
-      <% } %>
-    </select>
+    <form action="/classes" method="GET" class="filter-bar">
+      <div class="filter-field">
+        <label for="filter-day">曜日</label>
+        <select id="filter-day" name="day">
+          <option value="">すべて</option>
+          <% for (let d of days) { %>
+            <option value="<%= d %>" <%= day === d ? "selected" : "" %>><%= d %></option>
+          <% } %>
+        </select>
+      </div>
 
-    <label for="filter-keyword">検索:</label>
-    <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="科目名・教室・教員・メモ">
-    <button type="submit" class="btn">絞り込み</button>
-    <a href="/classes" class="btn">条件クリア</a>
-  </form>
+      <div class="filter-field filter-field-grow">
+        <label for="filter-keyword">検索</label>
+        <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="科目名・教室・教員・メモ">
+      </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>科目名</th>
-        <th>曜日</th>
-        <th>時限</th>
-        <th>教室</th>
-        <th>単位</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      <% if (data.length === 0) { %>
-        <tr>
-          <td colspan="7">登録されている授業はありません。</td>
-        </tr>
-      <% } else { %>
-        <% for (let row of data) { %>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">絞り込み</button>
+        <a href="/classes" class="btn">条件クリア</a>
+      </div>
+    </form>
+
+    <div class="table-card">
+      <table>
+        <thead>
           <tr>
-            <td><%= row.id %></td>
-            <td><a href="/classes/<%= row.id %>"><%= row.course %></a></td>
-            <td><%= row.day %></td>
-            <td><%= row.period %></td>
-            <td><%= row.room %></td>
-            <td><%= row.credits %></td>
-            <td class="actions">
-              <a href="/classes/<%= row.id %>" class="btn">詳細</a>
-              <a href="/classes/edit/<%= row.id %>" class="btn">編集</a>
-              <a href="/classes/delete/<%= row.id %>" class="btn btn-danger">削除</a>
-            </td>
+            <th class="num">ID</th>
+            <th>科目名</th>
+            <th>曜日</th>
+            <th>時限</th>
+            <th>教室</th>
+            <th class="num">単位</th>
+            <th>操作</th>
           </tr>
-        <% } %>
-      <% } %>
-    </tbody>
-  </table>
+        </thead>
+        <tbody>
+          <% if (data.length === 0) { %>
+            <tr>
+              <td colspan="7" class="empty-cell">登録されている授業はありません。</td>
+            </tr>
+          <% } else { %>
+            <% for (let row of data) { %>
+              <tr>
+                <td class="num"><%= row.id %></td>
+                <td><a href="/classes/<%= row.id %>"><%= row.course %></a></td>
+                <td><span class="badge" data-tone="info"><%= row.day %></span></td>
+                <td><%= row.period %></td>
+                <td><%= row.room %></td>
+                <td class="num"><%= row.credits %></td>
+                <td class="table-actions">
+                  <a href="/classes/<%= row.id %>" class="btn btn-sm">詳細</a>
+                  <a href="/classes/edit/<%= row.id %>" class="btn btn-sm">編集</a>
+                  <a href="/classes/delete/<%= row.id %>" class="btn btn-sm btn-ghost-danger">削除</a>
+                </td>
+              </tr>
+            <% } %>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </main>
 </body>
 </html>

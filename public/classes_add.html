@@ -6,48 +6,71 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
-  <h2>授業の登録</h2>
+  <header class="top-nav">
+    <div class="top-nav-inner">
+      <a href="/classes" class="brand">WebPro Apps</a>
+      <nav class="nav-links" aria-label="アプリ切り替え">
+        <a href="/classes" aria-current="page">授業・時間割</a>
+        <a href="/backlog">積みゲー・積読</a>
+        <a href="/ai-audit">AIコスト監査</a>
+      </nav>
+    </div>
+  </header>
 
-  <form action="/classes" method="POST">
-    <div class="form-group">
-      <label for="course">科目名</label>
-      <input type="text" name="course" id="course" required>
+  <main class="container-narrow">
+    <div class="page-header">
+      <div>
+        <h2>授業の登録</h2>
+        <p class="page-subtitle">新しい履修授業を時間割に追加します。</p>
+      </div>
     </div>
-    <div class="form-group">
-      <label for="day">曜日</label>
-      <select name="day" id="day" required>
-        <option value="月">月</option>
-        <option value="火">火</option>
-        <option value="水">水</option>
-        <option value="木">木</option>
-        <option value="金" selected>金</option>
-        <option value="土">土</option>
-      </select>
+
+    <div class="card">
+      <form action="/classes" method="POST">
+        <div class="form-grid">
+          <div class="form-group form-span-2">
+            <label for="course">科目名</label>
+            <input type="text" name="course" id="course" required>
+          </div>
+          <div class="form-group">
+            <label for="day">曜日</label>
+            <select name="day" id="day" required>
+              <option value="月">月</option>
+              <option value="火">火</option>
+              <option value="水">水</option>
+              <option value="木">木</option>
+              <option value="金" selected>金</option>
+              <option value="土">土</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="period">時限</label>
+            <input type="text" name="period" id="period" placeholder="例: 3-4限" required>
+          </div>
+          <div class="form-group">
+            <label for="room">教室</label>
+            <input type="text" name="room" id="room" placeholder="例: 7104" required>
+          </div>
+          <div class="form-group">
+            <label for="credits">単位数</label>
+            <input type="number" name="credits" id="credits" min="1" max="10" value="2" required>
+          </div>
+          <div class="form-group form-span-2">
+            <label for="teacher">担当教員</label>
+            <input type="text" name="teacher" id="teacher" placeholder="例: 須田 博之">
+          </div>
+          <div class="form-group form-span-2">
+            <label for="memo">メモ</label>
+            <textarea name="memo" id="memo" rows="3" placeholder="講義の概要やメモ"></textarea>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">登録</button>
+          <a href="/classes" class="btn">授業一覧に戻る</a>
+        </div>
+      </form>
     </div>
-    <div class="form-group">
-      <label for="period">時限</label>
-      <input type="text" name="period" id="period" placeholder="例: 2-3限" required>
-    </div>
-    <div class="form-group">
-      <label for="room">教室</label>
-      <input type="text" name="room" id="room" placeholder="例: 1102" required>
-    </div>
-    <div class="form-group">
-      <label for="teacher">担当教員</label>
-      <input type="text" name="teacher" id="teacher" placeholder="例: 須田 博之">
-    </div>
-    <div class="form-group">
-      <label for="credits">単位数</label>
-      <input type="number" name="credits" id="credits" min="1" max="10" value="2" required>
-    </div>
-    <div class="form-group">
-      <label for="memo">メモ</label>
-      <textarea name="memo" id="memo" rows="3" placeholder="講義の概要やメモ"></textarea>
-    </div>
-    <div class="actions">
-      <button type="submit" class="btn btn-primary">登録</button>
-      <a href="/classes" class="btn">授業一覧に戻る</a>
-    </div>
-  </form>
+  </main>
 </body>
 </html>
