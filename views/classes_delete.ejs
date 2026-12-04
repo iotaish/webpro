@@ -6,37 +6,51 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
-  <% if (!data) { %>
-    <h2>授業が見つかりません</h2>
-    <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
-    <a href="/classes" class="btn">授業一覧に戻る</a>
-  <% } else { %>
-    <h2>授業の削除確認</h2>
-    <p>以下の授業を削除しますか？</p>
+  <%- include("_nav", { active: "classes" }) %>
 
-    <table class="detail-table">
-      <tr>
-        <th>ID</th>
-        <td><%= data.id %></td>
-      </tr>
-      <tr>
-        <th>科目名</th>
-        <td><%= data.course %></td>
-      </tr>
-      <tr>
-        <th>曜日・時限</th>
-        <td><%= data.day %> <%= data.period %></td>
-      </tr>
-      <tr>
-        <th>教室</th>
-        <td><%= data.room %></td>
-      </tr>
-    </table>
+  <main class="container-narrow">
+    <% if (!data) { %>
+      <div class="card">
+        <h2>授業が見つかりません</h2>
+        <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
+        <div class="actions">
+          <a href="/classes" class="btn">授業一覧に戻る</a>
+        </div>
+      </div>
+    <% } else { %>
+      <div class="page-header">
+        <div>
+          <h2>授業の削除確認</h2>
+          <p class="page-subtitle">以下の授業を削除しますか？この操作は元に戻せません。</p>
+        </div>
+      </div>
 
-    <form action="/classes/delete/<%= data.id %>" method="POST" class="actions">
-      <button type="submit" class="btn btn-danger">削除する</button>
-      <a href="/classes/<%= data.id %>" class="btn">キャンセル</a>
-    </form>
-  <% } %>
+      <div class="card card-danger">
+        <table class="detail-table">
+          <tr>
+            <th>ID</th>
+            <td><%= data.id %></td>
+          </tr>
+          <tr>
+            <th>科目名</th>
+            <td><%= data.course %></td>
+          </tr>
+          <tr>
+            <th>曜日・時限</th>
+            <td><%= data.day %> <%= data.period %></td>
+          </tr>
+          <tr>
+            <th>教室</th>
+            <td><%= data.room %></td>
+          </tr>
+        </table>
+
+        <form action="/classes/delete/<%= data.id %>" method="POST" class="actions">
+          <button type="submit" class="btn btn-danger">削除する</button>
+          <a href="/classes/<%= data.id %>" class="btn">キャンセル</a>
+        </form>
+      </div>
+    <% } %>
+  </main>
 </body>
 </html>

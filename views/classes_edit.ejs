@@ -6,69 +6,74 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
-  <% if (!data) { %>
-    <h2>授業が見つかりません</h2>
-    <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
-    <a href="/classes" class="btn">授業一覧に戻る</a>
-  <% } else { %>
-    <h2><%= data.course %> の編集</h2>
+  <%- include("_nav", { active: "classes" }) %>
 
-    <% if (error) { %>
-      <div class="status-message error" role="alert"><%= error %></div>
-    <% } %>
-
-    <form action="/classes/update/<%= data.id %>" method="POST">
-      <table class="detail-table">
-        <tr>
-          <th>項目</th>
-          <th>データ</th>
-        </tr>
-        <tr>
-          <th>ID</th>
-          <td><%= data.id %></td>
-        </tr>
-        <tr>
-          <th><label for="edit-course">科目名</label></th>
-          <td><input type="text" id="edit-course" name="course" value="<%= data.course %>" required></td>
-        </tr>
-        <tr>
-          <th><label for="edit-day">曜日</label></th>
-          <td>
-            <select id="edit-day" name="day" required>
-              <% for (let d of days) { %>
-                <option value="<%= d %>" <%= data.day === d ? "selected" : "" %>><%= d %></option>
-              <% } %>
-            </select>
-          </td>
-        </tr>
-        <tr>
-          <th><label for="edit-period">時限</label></th>
-          <td><input type="text" id="edit-period" name="period" value="<%= data.period %>" required></td>
-        </tr>
-        <tr>
-          <th><label for="edit-room">教室</label></th>
-          <td><input type="text" id="edit-room" name="room" value="<%= data.room %>" required></td>
-        </tr>
-        <tr>
-          <th><label for="edit-teacher">担当教員</label></th>
-          <td><input type="text" id="edit-teacher" name="teacher" value="<%= data.teacher %>" placeholder="未設定"></td>
-        </tr>
-        <tr>
-          <th><label for="edit-credits">単位数</label></th>
-          <td><input type="number" id="edit-credits" name="credits" min="1" max="10" value="<%= data.credits %>" required></td>
-        </tr>
-        <tr>
-          <th><label for="edit-memo">メモ</label></th>
-          <td><textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea></td>
-        </tr>
-      </table>
-
-      <div class="actions">
-        <button type="submit" class="btn btn-primary">変更を保存</button>
-        <a href="/classes/<%= data.id %>" class="btn">詳細に戻る</a>
-        <a href="/classes" class="btn">授業一覧に戻る</a>
+  <main class="container-narrow">
+    <% if (!data) { %>
+      <div class="card">
+        <h2>授業が見つかりません</h2>
+        <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
+        <div class="actions">
+          <a href="/classes" class="btn">授業一覧に戻る</a>
+        </div>
       </div>
-    </form>
-  <% } %>
+    <% } else { %>
+      <div class="page-header">
+        <div>
+          <h2><%= data.course %> の編集</h2>
+          <p class="page-subtitle">ID: <%= data.id %></p>
+        </div>
+      </div>
+
+      <% if (error) { %>
+        <div class="status-message error" role="alert"><%= error %></div>
+      <% } %>
+
+      <div class="card">
+        <form action="/classes/update/<%= data.id %>" method="POST">
+          <div class="form-grid">
+            <div class="form-group form-span-2">
+              <label for="edit-course">科目名</label>
+              <input type="text" id="edit-course" name="course" value="<%= data.course %>" required>
+            </div>
+            <div class="form-group">
+              <label for="edit-day">曜日</label>
+              <select id="edit-day" name="day" required>
+                <% for (let d of days) { %>
+                  <option value="<%= d %>" <%= data.day === d ? "selected" : "" %>><%= d %></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="edit-period">時限</label>
+              <input type="text" id="edit-period" name="period" value="<%= data.period %>" required>
+            </div>
+            <div class="form-group">
+              <label for="edit-room">教室</label>
+              <input type="text" id="edit-room" name="room" value="<%= data.room %>" required>
+            </div>
+            <div class="form-group">
+              <label for="edit-credits">単位数</label>
+              <input type="number" id="edit-credits" name="credits" min="1" max="10" value="<%= data.credits %>" required>
+            </div>
+            <div class="form-group form-span-2">
+              <label for="edit-teacher">担当教員</label>
+              <input type="text" id="edit-teacher" name="teacher" value="<%= data.teacher %>" placeholder="未設定">
+            </div>
+            <div class="form-group form-span-2">
+              <label for="edit-memo">メモ</label>
+              <textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary">変更を保存</button>
+            <a href="/classes/<%= data.id %>" class="btn">詳細に戻る</a>
+            <a href="/classes" class="btn">授業一覧に戻る</a>
+          </div>
+        </form>
+      </div>
+    <% } %>
+  </main>
 </body>
 </html>
