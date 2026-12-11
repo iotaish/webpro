@@ -274,7 +274,7 @@ table {
 
 th, td {
   border-bottom: 1px solid var(--rule);
-  padding: 10px 12px;
+  padding: 10px 10px;
   text-align: left;
   vertical-align: middle;
   font-size: 13.5px;
@@ -321,6 +321,10 @@ tbody td:not(.row-actions) a:hover {
   font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nowrap {
   white-space: nowrap;
 }
 
@@ -649,6 +653,17 @@ details.reference[open] summary {
 
 details.reference .table-wrap {
   margin-bottom: 0;
+}
+
+@media (max-width: 1120px) {
+  th, td {
+    padding: 9px 7px;
+    font-size: 13px;
+  }
+
+  .row-actions a {
+    padding: 3px 5px;
+  }
 }
 
 @media (max-width: 720px) {
