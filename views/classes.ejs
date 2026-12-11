@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>授業一覧</title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
@@ -31,27 +32,29 @@
       </div>
     </dl>
 
-    <form action="/classes" method="GET" class="filter">
-      <label for="filter-day">
-        曜日
-        <select id="filter-day" name="day">
-          <option value="">すべて</option>
-          <% for (let d of days) { %>
-            <option value="<%= d %>" <%= day === d ? "selected" : "" %>><%= d %></option>
-          <% } %>
-        </select>
-      </label>
+    <search>
+      <form action="/classes" method="GET">
+        <label for="filter-day">
+          曜日
+          <select id="filter-day" name="day">
+            <option value="">すべて</option>
+            <% for (let d of days) { %>
+              <option value="<%= d %>" <%= day === d ? "selected" : "" %>><%= d %></option>
+            <% } %>
+          </select>
+        </label>
 
-      <label for="filter-keyword" class="grow">
-        検索
-        <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="科目名・教室・教員・メモ">
-      </label>
+        <label for="filter-keyword" class="grow">
+          検索
+          <input type="search" id="filter-keyword" name="q" value="<%= q %>" placeholder="科目名・教室・教員・メモ">
+        </label>
 
-      <div class="actions">
-        <button type="submit" class="btn primary">絞り込み</button>
-        <a href="/classes" class="btn">条件クリア</a>
-      </div>
-    </form>
+        <footer>
+          <button type="submit" class="btn primary">絞り込み</button>
+          <a href="/classes" class="btn">条件クリア</a>
+        </footer>
+      </form>
+    </search>
 
     <div class="table-wrap">
       <table>

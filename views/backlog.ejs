@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>積みゲー・積読リスト</title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
@@ -36,37 +37,39 @@
       </div>
     </dl>
 
-    <form action="/backlog" method="GET" class="filter">
-      <label for="filter-type">
-        種別
-        <select id="filter-type" name="type">
-          <option value="">すべて</option>
-          <% for (let t of types) { %>
-            <option value="<%= t %>" <%= type === t ? "selected" : "" %>><%= t %></option>
-          <% } %>
-        </select>
-      </label>
+    <search>
+      <form action="/backlog" method="GET">
+        <label for="filter-type">
+          種別
+          <select id="filter-type" name="type">
+            <option value="">すべて</option>
+            <% for (let t of types) { %>
+              <option value="<%= t %>" <%= type === t ? "selected" : "" %>><%= t %></option>
+            <% } %>
+          </select>
+        </label>
 
-      <label for="filter-status">
-        ステータス
-        <select id="filter-status" name="status">
-          <option value="">すべて</option>
-          <% for (let s of statuses) { %>
-            <option value="<%= s %>" <%= status === s ? "selected" : "" %>><%= s %></option>
-          <% } %>
-        </select>
-      </label>
+        <label for="filter-status">
+          ステータス
+          <select id="filter-status" name="status">
+            <option value="">すべて</option>
+            <% for (let s of statuses) { %>
+              <option value="<%= s %>" <%= status === s ? "selected" : "" %>><%= s %></option>
+            <% } %>
+          </select>
+        </label>
 
-      <label for="filter-keyword" class="grow">
-        検索
-        <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="タイトル・媒体・メモ">
-      </label>
+        <label for="filter-keyword" class="grow">
+          検索
+          <input type="search" id="filter-keyword" name="q" value="<%= q %>" placeholder="タイトル・媒体・メモ">
+        </label>
 
-      <div class="actions">
-        <button type="submit" class="btn primary">絞り込み</button>
-        <a href="/backlog" class="btn">条件クリア</a>
-      </div>
-    </form>
+        <footer>
+          <button type="submit" class="btn primary">絞り込み</button>
+          <a href="/backlog" class="btn">条件クリア</a>
+        </footer>
+      </form>
+    </search>
 
     <div class="table-wrap">
       <table>
