@@ -2,19 +2,18 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>アイテムを追加する</title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
   <header>
-    <div>
-      <a href="/classes">WebPro Apps</a>
-      <nav aria-label="アプリ切り替え">
-        <a href="/classes">授業・時間割</a>
-        <a href="/backlog" aria-current="page">積みゲー・積読</a>
-        <a href="/ai-audit">AIコスト監査</a>
-      </nav>
-    </div>
+    <a href="/classes">WebPro Apps</a>
+    <nav aria-label="アプリ切り替え">
+      <a href="/classes">授業・時間割</a>
+      <a href="/backlog" aria-current="page">積みゲー・積読</a>
+      <a href="/ai-audit">AIコスト監査</a>
+    </nav>
   </header>
 
   <main class="narrow">
@@ -63,10 +62,10 @@
         <textarea name="memo" id="memo" rows="3" placeholder="購入理由やプレイ/読書メモ"></textarea>
       </p>
 
-      <div class="actions">
+      <footer>
         <button type="submit" class="btn primary">登録</button>
         <a href="/backlog" class="btn">一覧に戻る</a>
-      </div>
+      </footer>
     </form>
   </main>
 </body>

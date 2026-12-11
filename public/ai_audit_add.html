@@ -2,19 +2,18 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AIコスト監査を登録する</title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
   <header>
-    <div>
-      <a href="/classes">WebPro Apps</a>
-      <nav aria-label="アプリ切り替え">
-        <a href="/classes">授業・時間割</a>
-        <a href="/backlog">積みゲー・積読</a>
-        <a href="/ai-audit" aria-current="page">AIコスト監査</a>
-      </nav>
-    </div>
+    <a href="/classes">WebPro Apps</a>
+    <nav aria-label="アプリ切り替え">
+      <a href="/classes">授業・時間割</a>
+      <a href="/backlog">積みゲー・積読</a>
+      <a href="/ai-audit" aria-current="page">AIコスト監査</a>
+    </nav>
   </header>
 
   <main class="narrow">
@@ -96,10 +95,10 @@
         <textarea name="memo" id="memo" rows="3" placeholder="利用目的や契約見直しメモ"></textarea>
       </p>
 
-      <div class="actions">
+      <footer>
         <button type="submit" class="btn primary">登録</button>
         <a href="/ai-audit" class="btn">一覧に戻る</a>
-      </div>
+      </footer>
     </form>
   </main>
 </body>
