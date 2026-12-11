@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= data ? data.serviceName + " - 詳細" : "監査データが見つかりません" %></title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
@@ -13,9 +14,9 @@
       <section class="sheet">
         <h1>監査データが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/ai-audit" class="btn">一覧に戻る</a>
-        </div>
+        </footer>
       </section>
     <% } else { %>
       <%
@@ -89,11 +90,11 @@
           </div>
         </dl>
 
-        <div class="actions">
+        <footer>
           <a href="/ai-audit/edit/<%= data.id %>" class="btn primary">編集</a>
           <a href="/ai-audit/delete/<%= data.id %>" class="btn danger">削除</a>
           <a href="/ai-audit" class="btn">一覧に戻る</a>
-        </div>
+        </footer>
       </section>
     <% } %>
   </main>

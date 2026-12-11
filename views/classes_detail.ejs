@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= data ? data.course + " - 授業詳細" : "授業が見つかりません" %></title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
@@ -13,9 +14,9 @@
       <section class="sheet">
         <h1>授業が見つかりません</h1>
         <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/classes" class="btn">授業一覧に戻る</a>
-        </div>
+        </footer>
       </section>
     <% } else { %>
       <header>
@@ -62,11 +63,11 @@
           </div>
         </dl>
 
-        <div class="actions">
+        <footer>
           <a href="/classes/edit/<%= data.id %>" class="btn primary">編集</a>
           <a href="/classes/delete/<%= data.id %>" class="btn danger">削除</a>
           <a href="/classes" class="btn">授業一覧に戻る</a>
-        </div>
+        </footer>
       </section>
     <% } %>
   </main>
