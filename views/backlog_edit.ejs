@@ -8,75 +8,71 @@
 <body>
   <%- include("_nav", { active: "backlog" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>アイテムが見つかりません</h2>
+      <section class="sheet">
+        <h1>アイテムが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
         <div class="actions">
           <a href="/backlog" class="btn">一覧に戻る</a>
         </div>
-      </div>
+      </section>
     <% } else { %>
-      <div class="page-header">
-        <div>
-          <h2><%= data.title %> の編集</h2>
-          <p class="page-subtitle">ID: <%= data.id %></p>
-        </div>
-      </div>
+      <header>
+        <hgroup>
+          <h1><%= data.title %> の編集</h1>
+          <p>ID: <%= data.id %></p>
+        </hgroup>
+      </header>
 
       <% if (error) { %>
-        <div class="status-message error" role="alert"><%= error %></div>
+        <p class="alert" role="alert"><%= error %></p>
       <% } %>
 
-      <div class="card">
-        <form action="/backlog/update/<%= data.id %>" method="POST">
-          <div class="form-grid">
-            <div class="form-group form-span-2">
-              <label for="edit-title">タイトル</label>
-              <input type="text" id="edit-title" name="title" value="<%= data.title %>" required>
-            </div>
-            <div class="form-group">
-              <label for="edit-type">種別</label>
-              <select id="edit-type" name="type" required>
-                <% for (let t of types) { %>
-                  <option value="<%= t %>" <%= data.type === t ? "selected" : "" %>><%= t %></option>
-                <% } %>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="edit-platform">媒体・プラットフォーム</label>
-              <input type="text" id="edit-platform" name="platform" value="<%= data.platform %>" required>
-            </div>
-            <div class="form-group">
-              <label for="edit-yearsStacked">積み年数（年）</label>
-              <input type="number" id="edit-yearsStacked" name="yearsStacked" min="0" max="50" value="<%= data.yearsStacked %>" required>
-            </div>
-            <div class="form-group">
-              <label for="edit-estimatedHours">想定所要時間（時間）</label>
-              <input type="number" id="edit-estimatedHours" name="estimatedHours" min="1" max="1000" value="<%= data.estimatedHours %>" required>
-            </div>
-            <div class="form-group form-span-2">
-              <label for="edit-status">ステータス</label>
-              <select id="edit-status" name="status" required>
-                <% for (let s of statuses) { %>
-                  <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
-                <% } %>
-              </select>
-            </div>
-            <div class="form-group form-span-2">
-              <label for="edit-memo">メモ</label>
-              <textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea>
-            </div>
-          </div>
+      <form action="/backlog/update/<%= data.id %>" method="POST" class="sheet fields">
+        <p class="full">
+          <label for="edit-title">タイトル</label>
+          <input type="text" id="edit-title" name="title" value="<%= data.title %>" required>
+        </p>
+        <p>
+          <label for="edit-type">種別</label>
+          <select id="edit-type" name="type" required>
+            <% for (let t of types) { %>
+              <option value="<%= t %>" <%= data.type === t ? "selected" : "" %>><%= t %></option>
+            <% } %>
+          </select>
+        </p>
+        <p>
+          <label for="edit-platform">媒体・プラットフォーム</label>
+          <input type="text" id="edit-platform" name="platform" value="<%= data.platform %>" required>
+        </p>
+        <p>
+          <label for="edit-yearsStacked">積み年数（年）</label>
+          <input type="number" id="edit-yearsStacked" name="yearsStacked" min="0" max="50" value="<%= data.yearsStacked %>" required>
+        </p>
+        <p>
+          <label for="edit-estimatedHours">想定所要時間（時間）</label>
+          <input type="number" id="edit-estimatedHours" name="estimatedHours" min="1" max="1000" value="<%= data.estimatedHours %>" required>
+        </p>
+        <p class="full">
+          <label for="edit-status">ステータス</label>
+          <select id="edit-status" name="status" required>
+            <% for (let s of statuses) { %>
+              <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
+            <% } %>
+          </select>
+        </p>
+        <p class="full">
+          <label for="edit-memo">メモ</label>
+          <textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea>
+        </p>
 
-          <div class="actions">
-            <button type="submit" class="btn btn-primary">変更を保存</button>
-            <a href="/backlog/<%= data.id %>" class="btn">詳細に戻る</a>
-            <a href="/backlog" class="btn">一覧に戻る</a>
-          </div>
-        </form>
-      </div>
+        <div class="actions">
+          <button type="submit" class="btn primary">変更を保存</button>
+          <a href="/backlog/<%= data.id %>" class="btn">詳細に戻る</a>
+          <a href="/backlog" class="btn">一覧に戻る</a>
+        </div>
+      </form>
     <% } %>
   </main>
 </body>

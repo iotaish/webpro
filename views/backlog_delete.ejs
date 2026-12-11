@@ -8,52 +8,52 @@
 <body>
   <%- include("_nav", { active: "backlog" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>アイテムが見つかりません</h2>
+      <section class="sheet">
+        <h1>アイテムが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
         <div class="actions">
           <a href="/backlog" class="btn">一覧に戻る</a>
         </div>
-      </div>
+      </section>
     <% } else { %>
-      <div class="page-header">
-        <div>
-          <h2>アイテムの削除確認</h2>
-          <p class="page-subtitle">以下のアイテムを削除しますか？この操作は元に戻せません。</p>
-        </div>
-      </div>
+      <header>
+        <hgroup>
+          <h1>アイテムの削除確認</h1>
+          <p>以下のアイテムを削除しますか？この操作は元に戻せません。</p>
+        </hgroup>
+      </header>
 
-      <div class="card card-danger">
-        <table class="detail-table">
-          <tr>
-            <th>ID</th>
-            <td><%= data.id %></td>
-          </tr>
-          <tr>
-            <th>タイトル</th>
-            <td><%= data.title %></td>
-          </tr>
-          <tr>
-            <th>種別</th>
-            <td><%= data.type %></td>
-          </tr>
-          <tr>
-            <th>媒体・プラットフォーム</th>
-            <td><%= data.platform %></td>
-          </tr>
-          <tr>
-            <th>ステータス</th>
-            <td><%= data.status %></td>
-          </tr>
-        </table>
+      <section class="sheet danger">
+        <dl class="details">
+          <div>
+            <dt>ID</dt>
+            <dd><%= data.id %></dd>
+          </div>
+          <div>
+            <dt>タイトル</dt>
+            <dd><%= data.title %></dd>
+          </div>
+          <div>
+            <dt>種別</dt>
+            <dd><%= data.type %></dd>
+          </div>
+          <div>
+            <dt>媒体・プラットフォーム</dt>
+            <dd><%= data.platform %></dd>
+          </div>
+          <div>
+            <dt>ステータス</dt>
+            <dd><%= data.status %></dd>
+          </div>
+        </dl>
 
         <form action="/backlog/delete/<%= data.id %>" method="POST" class="actions">
-          <button type="submit" class="btn btn-danger">削除する</button>
+          <button type="submit" class="btn danger">削除する</button>
           <a href="/backlog/<%= data.id %>" class="btn">キャンセル</a>
         </form>
-      </div>
+      </section>
     <% } %>
   </main>
 </body>
