@@ -8,7 +8,7 @@
 <body>
   <%- include("_nav", { active: "ai-audit" }) %>
 
-  <main class="container">
+  <main>
     <%
       const totalSubUsd = data.reduce((sum, item) => sum + Number(item.monthlySubCostUsd || 0), 0);
       const totalApiUsd = data.reduce((sum, item) => sum + Number(item.apiEquivalentUsd || 0), 0);
@@ -17,92 +17,92 @@
         const n = Number(val || 0);
         return `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(2)}`;
       };
-      const gradeTone = (g) => (g === "Frontier" ? "info" : g === "Standard" ? "neutral" : "success");
-      const statusTone = (s) => (s === "継続中" ? "success" : s === "要見直し" ? "warning" : "danger");
+      const gradeClass = (g) => (g === "Frontier" ? "info" : g === "Mini" ? "success" : "");
+      const statusClass = (s) => (s === "継続中" ? "success" : s === "要見直し" ? "warning" : "danger");
     %>
 
-    <div class="page-header">
+    <header>
+      <hgroup>
+        <h1>AIサブスク・API従量コスト監査</h1>
+        <p>定額プランの月額換算コストと、モデル単価に基づく API 従量理論額を比較・集計します。</p>
+      </hgroup>
+      <a href="/ai-audit/create" class="btn primary">＋ 新しい監査項目を追加する</a>
+    </header>
+
+    <dl class="summary" aria-label="サマリ">
       <div>
-        <h2>AIサブスク・API従量コスト監査</h2>
-        <p class="page-subtitle">定額プランの月額換算コストと、モデル単価に基づく API 従量理論額を比較・集計します。</p>
+        <dt>表示件数</dt>
+        <dd><%= data.length %> 件</dd>
       </div>
-      <div class="actions">
-        <a href="/ai-audit/create" class="btn btn-primary">＋ 新しい監査項目を追加する</a>
+      <div>
+        <dt>月額定額合計</dt>
+        <dd>$<%= totalSubUsd.toFixed(2) %></dd>
       </div>
-    </div>
+      <div>
+        <dt>API 理論額合計</dt>
+        <dd>$<%= totalApiUsd.toFixed(2) %></dd>
+      </div>
+      <div>
+        <dt>定額 vs API 差額</dt>
+        <dd class="<%= totalDiffUsd >= 0 ? "positive" : "negative" %>">
+          <%= formatSignedUsd(totalDiffUsd) %>
+          <small><%= totalDiffUsd >= 0 ? "定額がお得" : "API従量が割安" %></small>
+        </dd>
+      </div>
+    </dl>
 
-    <section class="kpi-grid" aria-label="サマリ">
-      <div class="kpi-card">
-        <div class="kpi-label">表示件数</div>
-        <div class="kpi-value"><%= data.length %> 件</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">月額定額合計</div>
-        <div class="kpi-value">$<%= totalSubUsd.toFixed(2) %></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">API 理論額合計</div>
-        <div class="kpi-value">$<%= totalApiUsd.toFixed(2) %></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">定額 vs API 差額</div>
-        <div class="kpi-value <%= totalDiffUsd >= 0 ? "diff-positive" : "diff-negative" %>"><%= formatSignedUsd(totalDiffUsd) %></div>
-        <div class="kpi-note <%= totalDiffUsd >= 0 ? "diff-positive" : "diff-negative" %>"><%= totalDiffUsd >= 0 ? "定額がお得" : "API従量が割安" %></div>
-      </div>
-    </section>
-
-    <form action="/ai-audit" method="GET" class="filter-bar">
-      <div class="filter-field">
-        <label for="filter-grade">モデル階級</label>
+    <form action="/ai-audit" method="GET" class="filter">
+      <label for="filter-grade">
+        モデル階級
         <select id="filter-grade" name="grade">
           <option value="">すべて</option>
           <% for (let g of grades) { %>
             <option value="<%= g %>" <%= grade === g ? "selected" : "" %>><%= g %></option>
           <% } %>
         </select>
-      </div>
+      </label>
 
-      <div class="filter-field">
-        <label for="filter-status">ステータス</label>
+      <label for="filter-status">
+        ステータス
         <select id="filter-status" name="status">
           <option value="">すべて</option>
           <% for (let s of statuses) { %>
             <option value="<%= s %>" <%= status === s ? "selected" : "" %>><%= s %></option>
           <% } %>
         </select>
-      </div>
+      </label>
 
-      <div class="filter-field filter-field-grow">
-        <label for="filter-keyword">検索</label>
+      <label for="filter-keyword" class="grow">
+        検索
         <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="サービス名・モデル名・プロバイダ・メモ">
-      </div>
+      </label>
 
       <div class="actions">
-        <button type="submit" class="btn btn-primary">絞り込み</button>
+        <button type="submit" class="btn primary">絞り込み</button>
         <a href="/ai-audit" class="btn">条件クリア</a>
       </div>
     </form>
 
-    <div class="table-card">
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>ID</th>
-            <th>サービス・プラン名</th>
-            <th>プロバイダ / モデル</th>
-            <th>階級</th>
-            <th>周期</th>
-            <th class="num">月額換算定額</th>
-            <th class="num">API理論額</th>
-            <th class="num">定額 vs API 差額</th>
-            <th>ステータス</th>
-            <th>操作</th>
+            <th scope="col" class="num">ID</th>
+            <th scope="col">サービス・プラン名</th>
+            <th scope="col">プロバイダ / モデル</th>
+            <th scope="col">階級</th>
+            <th scope="col">周期</th>
+            <th scope="col" class="num">月額換算定額</th>
+            <th scope="col" class="num">API理論額</th>
+            <th scope="col" class="num">定額 vs API 差額</th>
+            <th scope="col">ステータス</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
           <% if (data.length === 0) { %>
             <tr>
-              <td colspan="10" class="empty-cell">該当する監査データはありません。</td>
+              <td colspan="10" class="empty">該当する監査データはありません。</td>
             </tr>
           <% } else { %>
             <% for (let row of data) { %>
@@ -110,16 +110,16 @@
                 <td class="num"><%= row.id %></td>
                 <td><a href="/ai-audit/<%= row.id %>"><%= row.serviceName %></a></td>
                 <td><%= row.provider %> / <%= row.modelName %></td>
-                <td><span class="badge" data-tone="<%= gradeTone(row.grade) %>"><%= row.grade %></span></td>
+                <td><span class="tag<%= gradeClass(row.grade) ? " " + gradeClass(row.grade) : "" %>"><%= row.grade %></span></td>
                 <td><%= row.billingCycle %></td>
                 <td class="num">$<%= Number(row.monthlySubCostUsd).toFixed(2) %></td>
                 <td class="num">$<%= Number(row.apiEquivalentUsd).toFixed(2) %></td>
-                <td class="num <%= Number(row.savingsUsd) >= 0 ? "diff-positive" : "diff-negative" %>"><%= formatSignedUsd(row.savingsUsd) %></td>
-                <td><span class="badge" data-tone="<%= statusTone(row.status) %>"><%= row.status %></span></td>
-                <td class="table-actions">
-                  <a href="/ai-audit/<%= row.id %>" class="btn btn-sm">詳細</a>
-                  <a href="/ai-audit/edit/<%= row.id %>" class="btn btn-sm">編集</a>
-                  <a href="/ai-audit/delete/<%= row.id %>" class="btn btn-sm btn-ghost-danger">削除</a>
+                <td class="num <%= Number(row.savingsUsd) >= 0 ? "positive" : "negative" %>"><%= formatSignedUsd(row.savingsUsd) %></td>
+                <td><span class="tag <%= statusClass(row.status) %>"><%= row.status %></span></td>
+                <td class="row-actions">
+                  <a href="/ai-audit/<%= row.id %>">詳細</a>
+                  <a href="/ai-audit/edit/<%= row.id %>">編集</a>
+                  <a href="/ai-audit/delete/<%= row.id %>" class="danger">削除</a>
                 </td>
               </tr>
             <% } %>
@@ -128,33 +128,33 @@
       </table>
     </div>
 
-    <h3 class="section-title">プロバイダ × モデル階級別 クロス集計</h3>
-    <div class="table-card">
+    <h2>プロバイダ × モデル階級別 クロス集計</h2>
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>プロバイダ</th>
-            <th>モデル階級</th>
-            <th class="num">件数</th>
-            <th class="num">月額定額合計</th>
-            <th class="num">API理論額合計</th>
-            <th class="num">定額 vs API 差額合計</th>
+            <th scope="col">プロバイダ</th>
+            <th scope="col">モデル階級</th>
+            <th scope="col" class="num">件数</th>
+            <th scope="col" class="num">月額定額合計</th>
+            <th scope="col" class="num">API理論額合計</th>
+            <th scope="col" class="num">定額 vs API 差額合計</th>
           </tr>
         </thead>
         <tbody>
           <% if (crossSummary.length === 0) { %>
             <tr>
-              <td colspan="6" class="empty-cell">集計対象データはありません。</td>
+              <td colspan="6" class="empty">集計対象データはありません。</td>
             </tr>
           <% } else { %>
             <% for (let summaryRow of crossSummary) { %>
               <tr>
                 <td><%= summaryRow.provider %></td>
-                <td><span class="badge" data-tone="<%= gradeTone(summaryRow.grade) %>"><%= summaryRow.grade %></span></td>
+                <td><span class="tag<%= gradeClass(summaryRow.grade) ? " " + gradeClass(summaryRow.grade) : "" %>"><%= summaryRow.grade %></span></td>
                 <td class="num"><%= summaryRow.itemCount %> 件</td>
                 <td class="num">$<%= Number(summaryRow.totalSubUsd).toFixed(2) %></td>
                 <td class="num">$<%= Number(summaryRow.totalApiUsd).toFixed(2) %></td>
-                <td class="num <%= Number(summaryRow.totalSavingsUsd) >= 0 ? "diff-positive" : "diff-negative" %>"><%= formatSignedUsd(summaryRow.totalSavingsUsd) %></td>
+                <td class="num <%= Number(summaryRow.totalSavingsUsd) >= 0 ? "positive" : "negative" %>"><%= formatSignedUsd(summaryRow.totalSavingsUsd) %></td>
               </tr>
             <% } %>
           <% } %>
@@ -162,15 +162,15 @@
       </table>
     </div>
 
-    <details class="card plan-guide">
+    <details class="reference">
       <summary>主要 AI プロバイダの個人・開発者向けプラン体系リファレンス（月額 USD 目安）</summary>
-      <div class="table-card">
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>プロバイダ</th>
-              <th>主なサブスクプラン種別</th>
-              <th>API 従量課金</th>
+              <th scope="col">プロバイダ</th>
+              <th scope="col">主なサブスクプラン種別</th>
+              <th scope="col">API 従量課金</th>
             </tr>
           </thead>
           <tbody>

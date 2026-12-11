@@ -8,101 +8,99 @@
 <body>
   <%- include("_nav", { active: "backlog" }) %>
 
-  <main class="container">
+  <main>
     <%
       const pendingHours = data
         .filter((item) => item.status === "未着手" || item.status === "進行中")
         .reduce((sum, item) => sum + Number(item.estimatedHours || 0), 0);
-      const statusTone = (s) => (s === "完了" ? "success" : s === "進行中" ? "info" : s === "断念" ? "danger" : "neutral");
-      const typeTone = (t) => (t === "ゲーム" ? "info" : "warning");
+      const statusClass = (s) => (s === "完了" ? "success" : s === "進行中" ? "info" : s === "断念" ? "danger" : "");
+      const typeClass = (t) => (t === "ゲーム" ? "info" : "warning");
     %>
 
-    <div class="page-header">
+    <header>
+      <hgroup>
+        <h1>積みゲー・積読リスト</h1>
+        <p>未消化のゲームや書籍の積み年数・想定所要時間・ステータスを管理します。</p>
+      </hgroup>
+      <a href="/backlog/create" class="btn primary">＋ 新しいアイテムを追加する</a>
+    </header>
+
+    <dl class="summary" aria-label="サマリ">
       <div>
-        <h2>積みゲー・積読リスト</h2>
-        <p class="page-subtitle">未消化のゲームや書籍の積み年数・想定所要時間・ステータスを管理します。</p>
+        <dt>表示件数</dt>
+        <dd><%= data.length %> 件</dd>
       </div>
-      <div class="actions">
-        <a href="/backlog/create" class="btn btn-primary">＋ 新しいアイテムを追加する</a>
+      <div>
+        <dt>未消化の想定時間</dt>
+        <dd><%= pendingHours %> 時間</dd>
       </div>
-    </div>
+    </dl>
 
-    <section class="kpi-grid" aria-label="サマリ">
-      <div class="kpi-card">
-        <div class="kpi-label">表示件数</div>
-        <div class="kpi-value"><%= data.length %> 件</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">未消化の想定時間</div>
-        <div class="kpi-value"><%= pendingHours %> 時間</div>
-      </div>
-    </section>
-
-    <form action="/backlog" method="GET" class="filter-bar">
-      <div class="filter-field">
-        <label for="filter-type">種別</label>
+    <form action="/backlog" method="GET" class="filter">
+      <label for="filter-type">
+        種別
         <select id="filter-type" name="type">
           <option value="">すべて</option>
           <% for (let t of types) { %>
             <option value="<%= t %>" <%= type === t ? "selected" : "" %>><%= t %></option>
           <% } %>
         </select>
-      </div>
+      </label>
 
-      <div class="filter-field">
-        <label for="filter-status">ステータス</label>
+      <label for="filter-status">
+        ステータス
         <select id="filter-status" name="status">
           <option value="">すべて</option>
           <% for (let s of statuses) { %>
             <option value="<%= s %>" <%= status === s ? "selected" : "" %>><%= s %></option>
           <% } %>
         </select>
-      </div>
+      </label>
 
-      <div class="filter-field filter-field-grow">
-        <label for="filter-keyword">検索</label>
+      <label for="filter-keyword" class="grow">
+        検索
         <input type="text" id="filter-keyword" name="q" value="<%= q %>" placeholder="タイトル・媒体・メモ">
-      </div>
+      </label>
 
       <div class="actions">
-        <button type="submit" class="btn btn-primary">絞り込み</button>
+        <button type="submit" class="btn primary">絞り込み</button>
         <a href="/backlog" class="btn">条件クリア</a>
       </div>
     </form>
 
-    <div class="table-card">
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th class="num">ID</th>
-            <th>タイトル</th>
-            <th>種別</th>
-            <th>媒体</th>
-            <th class="num">積み年数</th>
-            <th class="num">想定時間</th>
-            <th>ステータス</th>
-            <th>操作</th>
+            <th scope="col" class="num">ID</th>
+            <th scope="col">タイトル</th>
+            <th scope="col">種別</th>
+            <th scope="col">媒体</th>
+            <th scope="col" class="num">積み年数</th>
+            <th scope="col" class="num">想定時間</th>
+            <th scope="col">ステータス</th>
+            <th scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
           <% if (data.length === 0) { %>
             <tr>
-              <td colspan="8" class="empty-cell">登録されているアイテムはありません。</td>
+              <td colspan="8" class="empty">登録されているアイテムはありません。</td>
             </tr>
           <% } else { %>
             <% for (let row of data) { %>
               <tr>
                 <td class="num"><%= row.id %></td>
                 <td><a href="/backlog/<%= row.id %>"><%= row.title %></a></td>
-                <td><span class="badge" data-tone="<%= typeTone(row.type) %>"><%= row.type %></span></td>
+                <td><span class="tag <%= typeClass(row.type) %>"><%= row.type %></span></td>
                 <td><%= row.platform %></td>
                 <td class="num"><%= row.yearsStacked %>年</td>
                 <td class="num"><%= row.estimatedHours %>時間</td>
-                <td><span class="badge" data-tone="<%= statusTone(row.status) %>"><%= row.status %></span></td>
-                <td class="table-actions">
-                  <a href="/backlog/<%= row.id %>" class="btn btn-sm">詳細</a>
-                  <a href="/backlog/edit/<%= row.id %>" class="btn btn-sm">編集</a>
-                  <a href="/backlog/delete/<%= row.id %>" class="btn btn-sm btn-ghost-danger">削除</a>
+                <td><span class="tag<%= statusClass(row.status) ? " " + statusClass(row.status) : "" %>"><%= row.status %></span></td>
+                <td class="row-actions">
+                  <a href="/backlog/<%= row.id %>">詳細</a>
+                  <a href="/backlog/edit/<%= row.id %>">編集</a>
+                  <a href="/backlog/delete/<%= row.id %>" class="danger">削除</a>
                 </td>
               </tr>
             <% } %>
