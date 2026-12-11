@@ -9,69 +9,69 @@
 <body>
   <%- include("_nav", { active: "backlog" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>アイテムが見つかりません</h2>
+      <section class="sheet">
+        <h1>アイテムが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/backlog" class="btn">一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } else { %>
       <%
-        const statusTone = data.status === "完了" ? "success" : data.status === "進行中" ? "info" : data.status === "断念" ? "danger" : "neutral";
+        const statusClass = data.status === "完了" ? "success" : data.status === "進行中" ? "info" : data.status === "断念" ? "danger" : "";
       %>
-      <div class="page-header">
-        <div>
-          <h2><%= data.title %> の詳細</h2>
-          <p class="page-subtitle"><%= data.type %> / <%= data.platform %></p>
-        </div>
-        <span class="badge" data-tone="<%= statusTone %>"><%= data.status %></span>
-      </div>
+      <header>
+        <hgroup>
+          <h1><%= data.title %> の詳細</h1>
+          <p><%= data.type %> / <%= data.platform %></p>
+        </hgroup>
+        <span class="tag<%= statusClass ? " " + statusClass : "" %>"><%= data.status %></span>
+      </header>
 
-      <div class="card">
-        <table class="detail-table">
-          <tr>
-            <th>ID</th>
-            <td><%= data.id %></td>
-          </tr>
-          <tr>
-            <th>タイトル</th>
-            <td><%= data.title %></td>
-          </tr>
-          <tr>
-            <th>種別</th>
-            <td><%= data.type %></td>
-          </tr>
-          <tr>
-            <th>媒体・プラットフォーム</th>
-            <td><%= data.platform %></td>
-          </tr>
-          <tr>
-            <th>積み年数</th>
-            <td><%= data.yearsStacked %>年</td>
-          </tr>
-          <tr>
-            <th>想定所要時間</th>
-            <td><%= data.estimatedHours %>時間</td>
-          </tr>
-          <tr>
-            <th>ステータス</th>
-            <td><span class="badge" data-tone="<%= statusTone %>"><%= data.status %></span></td>
-          </tr>
-          <tr>
-            <th>メモ</th>
-            <td class="memo-text"><%= data.memo || "なし" %></td>
-          </tr>
-        </table>
+      <section class="sheet">
+        <dl class="details">
+          <div>
+            <dt>ID</dt>
+            <dd><%= data.id %></dd>
+          </div>
+          <div>
+            <dt>タイトル</dt>
+            <dd><%= data.title %></dd>
+          </div>
+          <div>
+            <dt>種別</dt>
+            <dd><%= data.type %></dd>
+          </div>
+          <div>
+            <dt>媒体・プラットフォーム</dt>
+            <dd><%= data.platform %></dd>
+          </div>
+          <div>
+            <dt>積み年数</dt>
+            <dd><%= data.yearsStacked %>年</dd>
+          </div>
+          <div>
+            <dt>想定所要時間</dt>
+            <dd><%= data.estimatedHours %>時間</dd>
+          </div>
+          <div>
+            <dt>ステータス</dt>
+            <dd><span class="tag<%= statusClass ? " " + statusClass : "" %>"><%= data.status %></span></dd>
+          </div>
+          <div>
+            <dt>メモ</dt>
+            <dd class="pre"><%= data.memo || "なし" %></dd>
+          </div>
+        </dl>
 
-        <div class="actions">
-          <a href="/backlog/edit/<%= data.id %>" class="btn btn-primary">編集</a>
-          <a href="/backlog/delete/<%= data.id %>" class="btn btn-danger">削除</a>
+        <footer>
+          <a href="/backlog/edit/<%= data.id %>" class="btn primary">編集</a>
+          <a href="/backlog/delete/<%= data.id %>" class="btn danger">削除</a>
           <a href="/backlog" class="btn">一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } %>
   </main>
 </body>
