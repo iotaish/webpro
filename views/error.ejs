@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= typeof title !== "undefined" ? title : "入力エラー" %></title>
   <link rel="stylesheet" href="/public/app.css">
 </head>
@@ -10,14 +11,14 @@
     <section class="sheet danger">
       <h1><%= typeof title !== "undefined" ? title : "入力エラー" %></h1>
       <p class="alert" role="alert"><%= error %></p>
-      <div class="actions">
+      <footer>
         <% if (backUrl) { %>
           <a href="<%= backUrl %>" class="btn primary"><%= typeof backLabel !== "undefined" ? backLabel : "入力画面に戻る" %></a>
         <% } %>
         <% if (typeof listUrl !== "undefined" && listUrl) { %>
           <a href="<%= listUrl %>" class="btn">一覧に戻る</a>
         <% } %>
-      </div>
+      </footer>
     </section>
   </main>
 </body>
