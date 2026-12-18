@@ -50,54 +50,33 @@ SELECT id
 FROM ai_models
 WHERE id = ?;
 
--- name: list
+-- name: listRawAudits
 SELECT
-  a.id,
-  a.serviceName,
-  a.modelId,
-  a.billingCycle,
-  a.contractFeeUsd,
-  a.inputTokensM,
-  a.outputTokensM,
-  a.status,
-  a.memo,
-  m.provider,
-  m.modelName,
-  m.grade,
-  m.inputPricePer1M,
-  m.outputPricePer1M,
-  (CASE WHEN a.billingCycle = '年額' THEN a.contractFeeUsd / 12.0 WHEN a.billingCycle = '月額' THEN a.contractFeeUsd ELSE 0.0 END) AS monthlySubCostUsd,
-  (a.inputTokensM * m.inputPricePer1M + a.outputTokensM * m.outputPricePer1M) AS apiEquivalentUsd,
-  ((a.inputTokensM * m.inputPricePer1M + a.outputTokensM * m.outputPricePer1M) - (CASE WHEN a.billingCycle = '年額' THEN a.contractFeeUsd / 12.0 WHEN a.billingCycle = '月額' THEN a.contractFeeUsd ELSE 0.0 END)) AS savingsUsd
-FROM ai_audits a
-JOIN ai_models m ON a.modelId = m.id
-WHERE (? = '' OR m.grade = ?)
-  AND (? = '' OR a.status = ?)
-  AND (? = '' OR LOWER(a.serviceName) LIKE ? OR LOWER(m.modelName) LIKE ? OR LOWER(m.provider) LIKE ? OR LOWER(a.memo) LIKE ?)
-ORDER BY a.id ASC;
+  id,
+  serviceName,
+  modelId,
+  billingCycle,
+  contractFeeUsd,
+  inputTokensM,
+  outputTokensM,
+  status,
+  memo
+FROM ai_audits
+ORDER BY id ASC;
 
--- name: findById
+-- name: findRawById
 SELECT
-  a.id,
-  a.serviceName,
-  a.modelId,
-  a.billingCycle,
-  a.contractFeeUsd,
-  a.inputTokensM,
-  a.outputTokensM,
-  a.status,
-  a.memo,
-  m.provider,
-  m.modelName,
-  m.grade,
-  m.inputPricePer1M,
-  m.outputPricePer1M,
-  (CASE WHEN a.billingCycle = '年額' THEN a.contractFeeUsd / 12.0 WHEN a.billingCycle = '月額' THEN a.contractFeeUsd ELSE 0.0 END) AS monthlySubCostUsd,
-  (a.inputTokensM * m.inputPricePer1M + a.outputTokensM * m.outputPricePer1M) AS apiEquivalentUsd,
-  ((a.inputTokensM * m.inputPricePer1M + a.outputTokensM * m.outputPricePer1M) - (CASE WHEN a.billingCycle = '年額' THEN a.contractFeeUsd / 12.0 WHEN a.billingCycle = '月額' THEN a.contractFeeUsd ELSE 0.0 END)) AS savingsUsd
-FROM ai_audits a
-JOIN ai_models m ON a.modelId = m.id
-WHERE a.id = ?;
+  id,
+  serviceName,
+  modelId,
+  billingCycle,
+  contractFeeUsd,
+  inputTokensM,
+  outputTokensM,
+  status,
+  memo
+FROM ai_audits
+WHERE id = ?;
 
 -- name: update
 UPDATE ai_audits
