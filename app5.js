@@ -1038,30 +1038,19 @@ function listAiModels() {
   return aiAuditDb.prepare(AI_AUDIT_SQL.listModels).all();
 }
 
-function findAiAuditById(rawId) {
+function findRawAiAuditById(rawId) {
   const id = parsePositiveIntId(rawId);
   if (!id) {
     return null;
   }
-  return aiAuditDb.prepare(AI_AUDIT_SQL.findById).get(id) || null;
+  return aiAuditDb.prepare(AI_AUDIT_SQL.findRawById).get(id) || null;
 }
 
 function buildAiAuditFilter(query) {
-  const gradeFilter = typeof query.grade === "string" ? query.grade.trim() : "";
-  const statusFilter = typeof query.status === "string" ? query.status.trim() : "";
-  const rawQ = typeof query.q === "string" ? query.q.trim() : "";
-  const keyword = rawQ.toLowerCase();
-  const likePattern = `%${keyword}%`;
-
   return {
-    gradeFilter,
-    statusFilter,
-    rawQ,
-    filterParams: [
-      gradeFilter, gradeFilter,
-      statusFilter, statusFilter,
-      keyword, likePattern, likePattern, likePattern, likePattern
-    ]
+    gradeFilter: typeof query.grade === "string" ? query.grade.trim() : "",
+    statusFilter: typeof query.status === "string" ? query.status.trim() : "",
+    rawQ: typeof query.q === "string" ? query.q.trim() : ""
   };
 }
 
@@ -1145,7 +1134,7 @@ async function syncAiAuditOlapNow() {
   if (olapSyncAll) {
     const ids = Array.from(pendingAuditSyncIds);
     const models = listAiModels();
-    const audits = aiAuditDb.prepare(AI_AUDIT_SQL.list).all("", "", "", "", "", "%%", "%%", "%%", "%%");
+    const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
 
     await olapConn.runSQL(
       "CREATE OR REPLACE TABLE ai_models (id INTEGER, provider VARCHAR, modelName VARCHAR, grade VARCHAR, inputPricePer1M DOUBLE, outputPricePer1M DOUBLE)"
@@ -1169,7 +1158,7 @@ async function syncAiAuditOlapNow() {
     const ids = Array.from(pendingAuditSyncIds);
     await olapConn.runSQL(`DELETE FROM ai_audits WHERE id IN (${ids.join(", ")})`);
     for (const id of ids) {
-      const row = findAiAuditById(id);
+      const row = findRawAiAuditById(id);
       if (row) {
         await olapConn.runSQL(buildDuckAuditInsertSql(row));
       }
@@ -1208,11 +1197,7 @@ function invalidateAiAuditOlapCache(changedId) {
   });
 }
 
-async function runAiAuditCrossSummary({ gradeFilter, statusFilter, rawQ }, hasRows) {
-  if (!hasRows) {
-    return [];
-  }
-  await scheduleAiAuditOlapSync();
+function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
   const clauses = [];
   if (gradeFilter) {
     clauses.push(`ai_models.grade = ${escapeMalloyLiteral(gradeFilter)}`);
@@ -1226,36 +1211,69 @@ async function runAiAuditCrossSummary({ gradeFilter, statusFilter, rawQ }, hasRo
       `(lower(serviceName) ~ ${likePattern} or lower(ai_models.modelName) ~ ${likePattern} or lower(ai_models.provider) ~ ${likePattern} or lower(memo) ~ ${likePattern})`
     );
   }
-  const query = clauses.length > 0
-    ? `run: ai_audits -> { where: ${clauses.join(" and ")} } + cross_summary`
-    : "run: ai_audits -> cross_summary";
+  return clauses.join(" and ");
+}
+
+async function runMalloyView(viewName, whereClause) {
+  await scheduleAiAuditOlapSync();
+  const query = whereClause
+    ? `run: ai_audits -> { where: ${whereClause} } + ${viewName}`
+    : `run: ai_audits -> ${viewName}`;
   const result = await olapRuntime
     .loadModel(AI_AUDIT_MALLOY)
     .loadQuery(query)
-    .run();
-  return result.data.toObject().sort((a, b) => {
-    if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
-    return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
-  });
+    .run({ rowLimit: 10000 });
+  return result.data.toObject();
+}
+
+async function runAiAuditDashboard(filter) {
+  const whereClause = buildMalloyWhere(filter);
+  const [rows, summaryRows, crossRows] = await Promise.all([
+    runMalloyView("detail_list", whereClause),
+    runMalloyView("summary", whereClause),
+    runMalloyView("cross_summary", whereClause)
+  ]);
+  const summary = summaryRows[0] || {
+    itemCount: 0,
+    totalSubUsd: 0,
+    totalApiUsd: 0,
+    totalSavingsUsd: 0
+  };
+  const crossSummary = rows.length === 0
+    ? []
+    : crossRows.sort((a, b) => {
+        if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
+        return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
+      });
+  return { rows, summary, crossSummary };
+}
+
+async function findAiAuditDetailById(rawId) {
+  const id = parsePositiveIntId(rawId);
+  if (!id) {
+    return null;
+  }
+  const rows = await runMalloyView("detail_list", `id = ${id}`);
+  return rows[0] || null;
 }
 
 invalidateAiAuditOlapCache();
 
 app.get("/ai-audit", async (req, res, next) => {
   try {
-    const { gradeFilter, statusFilter, rawQ, filterParams } = buildAiAuditFilter(req.query);
-    const rows = aiAuditDb.prepare(AI_AUDIT_SQL.list).all(...filterParams);
-    const crossSummary = await runAiAuditCrossSummary({ gradeFilter, statusFilter, rawQ }, rows.length > 0);
+    const filter = buildAiAuditFilter(req.query);
+    const { rows, summary, crossSummary } = await runAiAuditDashboard(filter);
 
     res.render("ai_audit", {
       data: rows,
+      summary,
       crossSummary,
       planCatalog: AI_PLAN_CATALOG,
       grades: ALLOWED_AI_GRADES,
       statuses: ALLOWED_AI_STATUSES,
-      grade: gradeFilter,
-      status: statusFilter,
-      q: rawQ
+      grade: filter.gradeFilter,
+      status: filter.statusFilter,
+      q: filter.rawQ
     });
   } catch (err) {
     next(err);
@@ -1266,42 +1284,54 @@ app.get("/ai-audit/create", (req, res) => {
   res.redirect("/public/ai_audit_add.html");
 });
 
-app.get("/ai-audit/edit/:id", (req, res) => {
-  const detail = findAiAuditById(req.params.id);
-  const models = listAiModels();
-  if (!detail) {
-    return res.status(404).render("ai_audit_edit", {
-      data: null,
-      id: req.params.id,
+app.get("/ai-audit/edit/:id", async (req, res, next) => {
+  try {
+    const detail = await findAiAuditDetailById(req.params.id);
+    const models = listAiModels();
+    if (!detail) {
+      return res.status(404).render("ai_audit_edit", {
+        data: null,
+        id: req.params.id,
+        models,
+        billingCycles: ALLOWED_AI_BILLING_CYCLES,
+        statuses: ALLOWED_AI_STATUSES,
+        error: null
+      });
+    }
+    res.render("ai_audit_edit", {
+      data: detail,
       models,
       billingCycles: ALLOWED_AI_BILLING_CYCLES,
       statuses: ALLOWED_AI_STATUSES,
       error: null
     });
+  } catch (err) {
+    next(err);
   }
-  res.render("ai_audit_edit", {
-    data: detail,
-    models,
-    billingCycles: ALLOWED_AI_BILLING_CYCLES,
-    statuses: ALLOWED_AI_STATUSES,
-    error: null
-  });
 });
 
-app.get("/ai-audit/delete/:id", (req, res) => {
-  const detail = findAiAuditById(req.params.id);
-  if (!detail) {
-    return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
+app.get("/ai-audit/delete/:id", async (req, res, next) => {
+  try {
+    const detail = await findAiAuditDetailById(req.params.id);
+    if (!detail) {
+      return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
+    }
+    res.render("ai_audit_delete", { data: detail });
+  } catch (err) {
+    next(err);
   }
-  res.render("ai_audit_delete", { data: detail });
 });
 
-app.get("/ai-audit/:id", (req, res) => {
-  const detail = findAiAuditById(req.params.id);
-  if (!detail) {
-    return res.status(404).render("ai_audit_detail", { data: null, id: req.params.id });
+app.get("/ai-audit/:id", async (req, res, next) => {
+  try {
+    const detail = await findAiAuditDetailById(req.params.id);
+    if (!detail) {
+      return res.status(404).render("ai_audit_detail", { data: null, id: req.params.id });
+    }
+    res.render("ai_audit_detail", { data: detail });
+  } catch (err) {
+    next(err);
   }
-  res.render("ai_audit_detail", { data: detail });
 });
 
 app.post("/ai-audit", (req, res) => {
@@ -1327,7 +1357,7 @@ app.post("/ai-audit", (req, res) => {
 });
 
 app.post("/ai-audit/update/:id", (req, res) => {
-  const target = findAiAuditById(req.params.id);
+  const target = findRawAiAuditById(req.params.id);
   const models = listAiModels();
   if (!target) {
     return res.status(404).render("ai_audit_edit", {
@@ -1371,7 +1401,7 @@ app.post("/ai-audit/update/:id", (req, res) => {
 });
 
 app.post("/ai-audit/delete/:id", (req, res) => {
-  const target = findAiAuditById(req.params.id);
+  const target = findRawAiAuditById(req.params.id);
   if (!target) {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
