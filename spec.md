@@ -280,6 +280,8 @@ flowchart LR
   notfound -->|"授業一覧に戻る"| list
 ```
 
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
+
 ### 3.3. システム2：積みゲー・積読リスト（`/backlog`）
 
 #### 3.3.1. 関連ファイル
@@ -377,6 +379,8 @@ flowchart LR
   del_proc -->|"404"| notfound
   notfound -->|"一覧に戻る"| list
 ```
+
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
 
 ### 3.4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
 
@@ -496,6 +500,8 @@ flowchart LR
   del_proc -->|"404"| notfound
   notfound -->|"一覧に戻る"| list
 ```
+
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
 
 ### 3.5. 授業で説明していない技術の概要と採用理由
 
