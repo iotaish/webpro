@@ -9,85 +9,81 @@
 <body>
   <%- include("_nav", { active: "ai-audit" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>監査データが見つかりません</h2>
+      <section class="sheet">
+        <h1>監査データが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/ai-audit" class="btn">一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } else { %>
-      <div class="page-header">
-        <div>
-          <h2><%= data.serviceName %> の編集</h2>
-          <p class="page-subtitle">ID: <%= data.id %></p>
-        </div>
-      </div>
+      <header>
+        <hgroup>
+          <h1><%= data.serviceName %> の編集</h1>
+          <p>ID: <%= data.id %></p>
+        </hgroup>
+      </header>
 
       <% if (error) { %>
-        <div class="status-message error" role="alert"><%= error %></div>
+        <p class="alert" role="alert"><%= error %></p>
       <% } %>
 
-      <div class="card">
-        <form action="/ai-audit/update/<%= data.id %>" method="POST">
-          <div class="form-grid">
-            <div class="form-group form-span-2">
-              <label for="edit-serviceName">サービス・プラン名</label>
-              <input type="text" id="edit-serviceName" name="serviceName" value="<%= data.serviceName %>" required>
-            </div>
-            <div class="form-group form-span-2">
-              <label for="edit-modelId">利用モデル（プロバイダ / 階級 / 入力・出力単価）</label>
-              <select id="edit-modelId" name="modelId" required>
-                <% for (let m of models) { %>
-                  <option value="<%= m.id %>" <%= Number(data.modelId) === Number(m.id) ? "selected" : "" %>>
-                    <%= m.provider %> / <%= m.modelName %>（<%= m.grade %>: $<%= Number(m.inputPricePer1M).toFixed(2) %> / $<%= Number(m.outputPricePer1M).toFixed(2) %>）
-                  </option>
-                <% } %>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="edit-billingCycle">契約周期</label>
-              <select id="edit-billingCycle" name="billingCycle" required>
-                <% for (let c of billingCycles) { %>
-                  <option value="<%= c %>" <%= data.billingCycle === c ? "selected" : "" %>><%= c %></option>
-                <% } %>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="edit-contractFeeUsd">契約額（USD）</label>
-              <input type="number" id="edit-contractFeeUsd" name="contractFeeUsd" min="0" max="10000" step="0.01" value="<%= data.contractFeeUsd %>" required>
-            </div>
-            <div class="form-group">
-              <label for="edit-inputTokensM">月間入力トークン数（M）</label>
-              <input type="number" id="edit-inputTokensM" name="inputTokensM" min="0" max="10000" step="0.01" value="<%= data.inputTokensM %>" required>
-            </div>
-            <div class="form-group">
-              <label for="edit-outputTokensM">月間出力トークン数（M）</label>
-              <input type="number" id="edit-outputTokensM" name="outputTokensM" min="0" max="10000" step="0.01" value="<%= data.outputTokensM %>" required>
-            </div>
-            <div class="form-group form-span-2">
-              <label for="edit-status">監査ステータス</label>
-              <select id="edit-status" name="status" required>
-                <% for (let s of statuses) { %>
-                  <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
-                <% } %>
-              </select>
-            </div>
-            <div class="form-group form-span-2">
-              <label for="edit-memo">監査メモ</label>
-              <textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea>
-            </div>
-          </div>
+      <form action="/ai-audit/update/<%= data.id %>" method="POST" class="sheet fields">
+        <p class="full">
+          <label for="edit-serviceName">サービス・プラン名</label>
+          <input type="text" id="edit-serviceName" name="serviceName" value="<%= data.serviceName %>" required>
+        </p>
+        <p class="full">
+          <label for="edit-modelId">利用モデル（プロバイダ / 階級 / 入力・出力単価）</label>
+          <select id="edit-modelId" name="modelId" required>
+            <% for (let m of models) { %>
+              <option value="<%= m.id %>" <%= Number(data.modelId) === Number(m.id) ? "selected" : "" %>>
+                <%= m.provider %> / <%= m.modelName %>（<%= m.grade %>: $<%= Number(m.inputPricePer1M).toFixed(2) %> / $<%= Number(m.outputPricePer1M).toFixed(2) %>）
+              </option>
+            <% } %>
+          </select>
+        </p>
+        <p>
+          <label for="edit-billingCycle">契約周期</label>
+          <select id="edit-billingCycle" name="billingCycle" required>
+            <% for (let c of billingCycles) { %>
+              <option value="<%= c %>" <%= data.billingCycle === c ? "selected" : "" %>><%= c %></option>
+            <% } %>
+          </select>
+        </p>
+        <p>
+          <label for="edit-contractFeeUsd">契約額（USD）</label>
+          <input type="number" id="edit-contractFeeUsd" name="contractFeeUsd" min="0" max="10000" step="0.01" value="<%= data.contractFeeUsd %>" required>
+        </p>
+        <p>
+          <label for="edit-inputTokensM">月間入力トークン数（M）</label>
+          <input type="number" id="edit-inputTokensM" name="inputTokensM" min="0" max="10000" step="0.01" value="<%= data.inputTokensM %>" required>
+        </p>
+        <p>
+          <label for="edit-outputTokensM">月間出力トークン数（M）</label>
+          <input type="number" id="edit-outputTokensM" name="outputTokensM" min="0" max="10000" step="0.01" value="<%= data.outputTokensM %>" required>
+        </p>
+        <p class="full">
+          <label for="edit-status">監査ステータス</label>
+          <select id="edit-status" name="status" required>
+            <% for (let s of statuses) { %>
+              <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
+            <% } %>
+          </select>
+        </p>
+        <p class="full">
+          <label for="edit-memo">監査メモ</label>
+          <textarea id="edit-memo" name="memo" rows="3"><%= data.memo %></textarea>
+        </p>
 
-          <div class="actions">
-            <button type="submit" class="btn btn-primary">変更を保存</button>
-            <a href="/ai-audit/<%= data.id %>" class="btn">詳細に戻る</a>
-            <a href="/ai-audit" class="btn">一覧に戻る</a>
-          </div>
-        </form>
-      </div>
+        <footer>
+          <button type="submit" class="btn primary">変更を保存</button>
+          <a href="/ai-audit/<%= data.id %>" class="btn">詳細に戻る</a>
+          <a href="/ai-audit" class="btn">一覧に戻る</a>
+        </footer>
+      </form>
     <% } %>
   </main>
 </body>

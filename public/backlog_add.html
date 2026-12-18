@@ -7,72 +7,66 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
-  <header class="top-nav">
-    <div class="top-nav-inner">
-      <a href="/classes" class="brand">WebPro Apps</a>
-      <nav class="nav-links" aria-label="アプリ切り替え">
-        <a href="/classes">授業・時間割</a>
-        <a href="/backlog" aria-current="page">積みゲー・積読</a>
-        <a href="/ai-audit">AIコスト監査</a>
-      </nav>
-    </div>
+  <header>
+    <a href="/classes">WebPro Apps</a>
+    <nav aria-label="アプリ切り替え">
+      <a href="/classes">授業・時間割</a>
+      <a href="/backlog" aria-current="page">積みゲー・積読</a>
+      <a href="/ai-audit">AIコスト監査</a>
+    </nav>
   </header>
 
-  <main class="container-narrow">
-    <div class="page-header">
-      <div>
-        <h2>積みゲー・積読の登録</h2>
-        <p class="page-subtitle">消化予定のゲームや書籍をリストに追加します。</p>
-      </div>
-    </div>
+  <main class="narrow">
+    <header>
+      <hgroup>
+        <h1>積みゲー・積読の登録</h1>
+        <p>消化予定のゲームや書籍をリストに追加します。</p>
+      </hgroup>
+    </header>
 
-    <div class="card">
-      <form action="/backlog" method="POST">
-        <div class="form-grid">
-          <div class="form-group form-span-2">
-            <label for="title">タイトル</label>
-            <input type="text" name="title" id="title" required>
-          </div>
-          <div class="form-group">
-            <label for="type">種別</label>
-            <select name="type" id="type" required>
-              <option value="ゲーム" selected>ゲーム</option>
-              <option value="書籍">書籍</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="platform">媒体・プラットフォーム</label>
-            <input type="text" name="platform" id="platform" placeholder="例: Switch / PC(Steam) / 技術書" required>
-          </div>
-          <div class="form-group">
-            <label for="yearsStacked">積み年数（年）</label>
-            <input type="number" name="yearsStacked" id="yearsStacked" min="0" max="50" value="0" required>
-          </div>
-          <div class="form-group">
-            <label for="estimatedHours">想定所要時間（時間）</label>
-            <input type="number" name="estimatedHours" id="estimatedHours" min="1" max="1000" value="10" required>
-          </div>
-          <div class="form-group form-span-2">
-            <label for="status">ステータス</label>
-            <select name="status" id="status" required>
-              <option value="未着手" selected>未着手</option>
-              <option value="進行中">進行中</option>
-              <option value="完了">完了</option>
-              <option value="断念">断念</option>
-            </select>
-          </div>
-          <div class="form-group form-span-2">
-            <label for="memo">メモ</label>
-            <textarea name="memo" id="memo" rows="3" placeholder="購入理由やプレイ/読書メモ"></textarea>
-          </div>
-        </div>
+    <form action="/backlog" method="POST" class="sheet fields">
+      <p class="full">
+        <label for="title">タイトル</label>
+        <input type="text" name="title" id="title" required>
+      </p>
+      <p>
+        <label for="type">種別</label>
+        <select name="type" id="type" required>
+          <option value="ゲーム" selected>ゲーム</option>
+          <option value="書籍">書籍</option>
+        </select>
+      </p>
+      <p>
+        <label for="platform">媒体・プラットフォーム</label>
+        <input type="text" name="platform" id="platform" placeholder="例: Switch / PC(Steam) / 技術書" required>
+      </p>
+      <p>
+        <label for="yearsStacked">積み年数（年）</label>
+        <input type="number" name="yearsStacked" id="yearsStacked" min="0" max="50" value="0" required>
+      </p>
+      <p>
+        <label for="estimatedHours">想定所要時間（時間）</label>
+        <input type="number" name="estimatedHours" id="estimatedHours" min="1" max="1000" value="10" required>
+      </p>
+      <p class="full">
+        <label for="status">ステータス</label>
+        <select name="status" id="status" required>
+          <option value="未着手" selected>未着手</option>
+          <option value="進行中">進行中</option>
+          <option value="完了">完了</option>
+          <option value="断念">断念</option>
+        </select>
+      </p>
+      <p class="full">
+        <label for="memo">メモ</label>
+        <textarea name="memo" id="memo" rows="3" placeholder="購入理由やプレイ/読書メモ"></textarea>
+      </p>
 
-        <div class="actions">
-          <button type="submit" class="btn btn-primary">登録</button>
-          <a href="/backlog" class="btn">一覧に戻る</a>
-        </div>
-      </form>
-    </div>
+      <footer>
+        <button type="submit" class="btn primary">登録</button>
+        <a href="/backlog" class="btn">一覧に戻る</a>
+      </footer>
+    </form>
   </main>
 </body>
 </html>

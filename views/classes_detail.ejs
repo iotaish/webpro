@@ -9,66 +9,66 @@
 <body>
   <%- include("_nav", { active: "classes" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>授業が見つかりません</h2>
+      <section class="sheet">
+        <h1>授業が見つかりません</h1>
         <p>指定された ID（<%= id %>）の授業データは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/classes" class="btn">授業一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } else { %>
-      <div class="page-header">
-        <div>
-          <h2><%= data.course %> の詳細</h2>
-          <p class="page-subtitle"><%= data.day %>曜 <%= data.period %> / 教室 <%= data.room %></p>
-        </div>
-        <span class="badge" data-tone="info"><%= data.credits %> 単位</span>
-      </div>
+      <header>
+        <hgroup>
+          <h1><%= data.course %> の詳細</h1>
+          <p><%= data.day %>曜 <%= data.period %> / 教室 <%= data.room %></p>
+        </hgroup>
+        <span class="tag info"><%= data.credits %> 単位</span>
+      </header>
 
-      <div class="card">
-        <table class="detail-table">
-          <tr>
-            <th>ID</th>
-            <td><%= data.id %></td>
-          </tr>
-          <tr>
-            <th>科目名</th>
-            <td><%= data.course %></td>
-          </tr>
-          <tr>
-            <th>曜日</th>
-            <td><span class="badge" data-tone="info"><%= data.day %></span></td>
-          </tr>
-          <tr>
-            <th>時限</th>
-            <td><%= data.period %></td>
-          </tr>
-          <tr>
-            <th>教室</th>
-            <td><%= data.room %></td>
-          </tr>
-          <tr>
-            <th>担当教員</th>
-            <td><%= data.teacher || "未設定" %></td>
-          </tr>
-          <tr>
-            <th>単位数</th>
-            <td><%= data.credits %></td>
-          </tr>
-          <tr>
-            <th>メモ</th>
-            <td class="memo-text"><%= data.memo || "なし" %></td>
-          </tr>
-        </table>
+      <section class="sheet">
+        <dl class="details">
+          <div>
+            <dt>ID</dt>
+            <dd><%= data.id %></dd>
+          </div>
+          <div>
+            <dt>科目名</dt>
+            <dd><%= data.course %></dd>
+          </div>
+          <div>
+            <dt>曜日</dt>
+            <dd><span class="tag info"><%= data.day %></span></dd>
+          </div>
+          <div>
+            <dt>時限</dt>
+            <dd><%= data.period %></dd>
+          </div>
+          <div>
+            <dt>教室</dt>
+            <dd><%= data.room %></dd>
+          </div>
+          <div>
+            <dt>担当教員</dt>
+            <dd><%= data.teacher || "未設定" %></dd>
+          </div>
+          <div>
+            <dt>単位数</dt>
+            <dd><%= data.credits %></dd>
+          </div>
+          <div>
+            <dt>メモ</dt>
+            <dd class="pre"><%= data.memo || "なし" %></dd>
+          </div>
+        </dl>
 
-        <div class="actions">
-          <a href="/classes/edit/<%= data.id %>" class="btn btn-primary">編集</a>
-          <a href="/classes/delete/<%= data.id %>" class="btn btn-danger">削除</a>
+        <footer>
+          <a href="/classes/edit/<%= data.id %>" class="btn primary">編集</a>
+          <a href="/classes/delete/<%= data.id %>" class="btn danger">削除</a>
           <a href="/classes" class="btn">授業一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } %>
   </main>
 </body>

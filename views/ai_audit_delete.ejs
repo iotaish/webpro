@@ -9,52 +9,54 @@
 <body>
   <%- include("_nav", { active: "ai-audit" }) %>
 
-  <main class="container-narrow">
+  <main class="narrow">
     <% if (!data) { %>
-      <div class="card">
-        <h2>監査データが見つかりません</h2>
+      <section class="sheet">
+        <h1>監査データが見つかりません</h1>
         <p>指定された ID（<%= id %>）のデータは存在しません。</p>
-        <div class="actions">
+        <footer>
           <a href="/ai-audit" class="btn">一覧に戻る</a>
-        </div>
-      </div>
+        </footer>
+      </section>
     <% } else { %>
-      <div class="page-header">
-        <div>
-          <h2>監査データの削除確認</h2>
-          <p class="page-subtitle">以下の監査データを削除しますか？この操作は元に戻せません。</p>
-        </div>
-      </div>
+      <header>
+        <hgroup>
+          <h1>監査データの削除確認</h1>
+          <p>以下の監査データを削除しますか？この操作は元に戻せません。</p>
+        </hgroup>
+      </header>
 
-      <div class="card card-danger">
-        <table class="detail-table">
-          <tr>
-            <th>ID</th>
-            <td><%= data.id %></td>
-          </tr>
-          <tr>
-            <th>サービス・プラン名</th>
-            <td><%= data.serviceName %></td>
-          </tr>
-          <tr>
-            <th>利用モデル</th>
-            <td><%= data.provider %> / <%= data.modelName %>（<%= data.grade %>）</td>
-          </tr>
-          <tr>
-            <th>月額換算定額 / API理論額</th>
-            <td>$<%= Number(data.monthlySubCostUsd).toFixed(2) %> / $<%= Number(data.apiEquivalentUsd).toFixed(2) %></td>
-          </tr>
-          <tr>
-            <th>監査ステータス</th>
-            <td><%= data.status %></td>
-          </tr>
-        </table>
+      <section class="sheet danger">
+        <dl class="details">
+          <div>
+            <dt>ID</dt>
+            <dd><%= data.id %></dd>
+          </div>
+          <div>
+            <dt>サービス・プラン名</dt>
+            <dd><%= data.serviceName %></dd>
+          </div>
+          <div>
+            <dt>利用モデル</dt>
+            <dd><%= data.provider %> / <%= data.modelName %>（<%= data.grade %>）</dd>
+          </div>
+          <div>
+            <dt>月額換算定額 / API理論額</dt>
+            <dd>$<%= Number(data.monthlySubCostUsd).toFixed(2) %> / $<%= Number(data.apiEquivalentUsd).toFixed(2) %></dd>
+          </div>
+          <div>
+            <dt>監査ステータス</dt>
+            <dd><%= data.status %></dd>
+          </div>
+        </dl>
 
-        <form action="/ai-audit/delete/<%= data.id %>" method="POST" class="actions">
-          <button type="submit" class="btn btn-danger">削除する</button>
-          <a href="/ai-audit/<%= data.id %>" class="btn">キャンセル</a>
-        </form>
-      </div>
+        <footer>
+          <form action="/ai-audit/delete/<%= data.id %>" method="POST">
+            <button type="submit" class="btn danger">削除する</button>
+            <a href="/ai-audit/<%= data.id %>" class="btn">キャンセル</a>
+          </form>
+        </footer>
+      </section>
     <% } %>
   </main>
 </body>
