@@ -21,9 +21,37 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     totalApiUsd is round(apiEquivalentUsd.sum(), 2)
     totalSavingsUsd is round(savingsUsd.sum(), 2)
 
+  view: detail_list is {
+    select:
+      id
+      serviceName
+      modelId
+      billingCycle
+      contractFeeUsd
+      inputTokensM
+      outputTokensM
+      status
+      memo
+      ai_models.provider
+      ai_models.modelName
+      ai_models.grade
+      ai_models.inputPricePer1M
+      ai_models.outputPricePer1M
+      monthlySubCostUsd
+      apiEquivalentUsd
+      savingsUsd
+    order_by: id asc
+    limit: 10000
+  }
+
+  view: summary is {
+    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
+  }
+
   view: cross_summary is {
     group_by: ai_models.provider, ai_models.grade
     aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
     order_by: provider asc, grade asc
+    limit: 10000
   }
 }
