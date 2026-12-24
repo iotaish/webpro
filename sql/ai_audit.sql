@@ -22,16 +22,6 @@ CREATE TABLE IF NOT EXISTS ai_audits (
   UNIQUE(serviceName, modelId, billingCycle)
 );
 
--- name: ensureUniqueIndex
-CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_audits_unique
-ON ai_audits (serviceName, modelId, billingCycle);
-
--- name: modelsTableInfo
-PRAGMA table_info(ai_models);
-
--- name: auditsTableInfo
-PRAGMA table_info(ai_audits);
-
 -- name: insertModel
 INSERT INTO ai_models (provider, modelName, grade, inputPricePer1M, outputPricePer1M)
 VALUES (?, ?, ?, ?, ?);
