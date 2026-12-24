@@ -992,12 +992,21 @@ const olapConn = new DuckDBConnection({ name: "duckdb", databasePath: ":memory:"
 const olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
 let olapDirty = true;
 
+const AI_AUDIT_OLAP_SQL = loadSqlQueries("ai_audit_olap.sql");
+
 function escapeDuckLiteral(value) {
   return `'${String(value ?? "").replace(/'/g, "''")}'`;
 }
 
 function escapeMalloyLiteral(value) {
   return `'${String(value ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+async function insertDuckRows(table, rows, columns) {
+  for (const row of rows) {
+    const values = columns.map((col) => (typeof row[col] === "number" ? Number(row[col]) : escapeDuckLiteral(row[col])));
+    await olapConn.runSQL(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${values.join(", ")})`);
+  }
 }
 
 async function syncAiAuditOlapIfDirty() {
@@ -1007,22 +1016,9 @@ async function syncAiAuditOlapIfDirty() {
   const models = listAiModels();
   const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
 
-  await olapConn.runSQL(
-    "CREATE OR REPLACE TABLE ai_models (id INTEGER, provider VARCHAR, modelName VARCHAR, grade VARCHAR, inputPricePer1M DOUBLE, outputPricePer1M DOUBLE)"
-  );
-  await olapConn.runSQL(
-    "CREATE OR REPLACE TABLE ai_audits (id INTEGER, serviceName VARCHAR, modelId INTEGER, billingCycle VARCHAR, contractFeeUsd DOUBLE, inputTokensM DOUBLE, outputTokensM DOUBLE, status VARCHAR, memo VARCHAR)"
-  );
-  for (const m of models) {
-    await olapConn.runSQL(
-      `INSERT INTO ai_models VALUES (${Number(m.id)}, ${escapeDuckLiteral(m.provider)}, ${escapeDuckLiteral(m.modelName)}, ${escapeDuckLiteral(m.grade)}, ${Number(m.inputPricePer1M)}, ${Number(m.outputPricePer1M)})`
-    );
-  }
-  for (const a of audits) {
-    await olapConn.runSQL(
-      `INSERT INTO ai_audits VALUES (${Number(a.id)}, ${escapeDuckLiteral(a.serviceName)}, ${Number(a.modelId)}, ${escapeDuckLiteral(a.billingCycle)}, ${Number(a.contractFeeUsd)}, ${Number(a.inputTokensM)}, ${Number(a.outputTokensM)}, ${escapeDuckLiteral(a.status)}, ${escapeDuckLiteral(a.memo)})`
-    );
-  }
+  await olapConn.runSQL(AI_AUDIT_OLAP_SQL.resetTables);
+  await insertDuckRows("ai_models", models, ["id", "provider", "modelName", "grade", "inputPricePer1M", "outputPricePer1M"]);
+  await insertDuckRows("ai_audits", audits, ["id", "serviceName", "modelId", "billingCycle", "contractFeeUsd", "inputTokensM", "outputTokensM", "status", "memo"]);
   olapDirty = false;
 }
 
