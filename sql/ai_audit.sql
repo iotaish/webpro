@@ -40,20 +40,6 @@ SELECT id
 FROM ai_models
 WHERE id = ?;
 
--- name: listRawAudits
-SELECT
-  id,
-  serviceName,
-  modelId,
-  billingCycle,
-  contractFeeUsd,
-  inputTokensM,
-  outputTokensM,
-  status,
-  memo
-FROM ai_audits
-ORDER BY id ASC;
-
 -- name: findRawById
 SELECT
   id,
