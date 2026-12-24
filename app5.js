@@ -237,7 +237,7 @@ function openSqliteDb(envKey, defaultFilename) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const exists = fs.existsSync(filePath);
   const database = new DatabaseSync(filePath);
-  return { db: database, exists };
+  return { db: database, exists, filePath };
 }
 
 function loadSqlQueries(filename) {
@@ -726,7 +726,7 @@ app.post("/backlog/delete/:id", (req, res) => {
   res.redirect("/backlog");
 });
 
-const { db: aiAuditDb, exists: aiAuditDbExists } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
+const { db: aiAuditDb, exists: aiAuditDbExists, filePath: aiAuditDbPath } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
 
 const INITIAL_AI_MODELS = [
   { provider: "OpenAI", modelName: "GPT-6.2 Astra", grade: "Frontier", inputPricePer1M: 8.0, outputPricePer1M: 40.0 },
@@ -986,47 +986,35 @@ function parseAiAuditPayload(body) {
 }
 
 const AI_AUDIT_MALLOY = fs.readFileSync(path.join(__dirname, "malloy", "ai_audit.malloy"), "utf8");
-
 const olapConn = new DuckDBConnection({ name: "duckdb", databasePath: ":memory:" });
 const olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
-let olapModel = null;
-let olapDirty = true;
-
-const AI_AUDIT_OLAP_SQL = loadSqlQueries("ai_audit_olap.sql");
-
-function escapeDuckLiteral(value) {
-  return `'${String(value ?? "").replace(/'/g, "''")}'`;
-}
+let olapModelPromise = null;
 
 function escapeMalloyLiteral(value) {
   return `'${String(value ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 }
 
-async function insertDuckRows(table, rows, columns) {
-  if (rows.length === 0) {
-    return;
+function ensureOlapModel() {
+  if (!olapModelPromise) {
+    olapModelPromise = (async () => {
+      try {
+        await olapConn.runSQL("LOAD sqlite;");
+      } catch {
+        await olapConn.runSQL("INSTALL sqlite; LOAD sqlite;");
+      }
+      const escapedPath = aiAuditDbPath.replace(/'/g, "''");
+      await olapConn.runSQL(
+        `ATTACH '${escapedPath}' AS sqlite_db (TYPE SQLITE, READ_ONLY);\n` +
+        "CREATE OR REPLACE VIEW ai_models AS SELECT * FROM sqlite_db.ai_models;\n" +
+        "CREATE OR REPLACE VIEW ai_audits AS SELECT * FROM sqlite_db.ai_audits;"
+      );
+      return olapRuntime.loadModel(AI_AUDIT_MALLOY);
+    })().catch((err) => {
+      olapModelPromise = null;
+      throw err;
+    });
   }
-  const valueLists = rows.map((row) => {
-    const values = columns.map((col) => (typeof row[col] === "number" ? Number(row[col]) : escapeDuckLiteral(row[col])));
-    return `(${values.join(", ")})`;
-  });
-  await olapConn.runSQL(`INSERT INTO ${table} (${columns.join(", ")}) VALUES ${valueLists.join(", ")}`);
-}
-
-async function syncAiAuditOlapIfDirty() {
-  if (olapDirty) {
-    const models = listAiModels();
-    const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
-
-    await olapConn.runSQL(AI_AUDIT_OLAP_SQL.resetTables);
-    await insertDuckRows("ai_models", models, ["id", "provider", "modelName", "grade", "inputPricePer1M", "outputPricePer1M"]);
-    await insertDuckRows("ai_audits", audits, ["id", "serviceName", "modelId", "billingCycle", "contractFeeUsd", "inputTokensM", "outputTokensM", "status", "memo"]);
-    olapModel = null;
-    olapDirty = false;
-  }
-  if (!olapModel) {
-    olapModel = olapRuntime.loadModel(AI_AUDIT_MALLOY);
-  }
+  return olapModelPromise;
 }
 
 function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
@@ -1047,10 +1035,11 @@ function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
 }
 
 async function runMalloyView(viewName, whereClause) {
+  const model = await ensureOlapModel();
   const query = whereClause
     ? `run: ai_audits -> { where: ${whereClause} } + ${viewName}`
     : `run: ai_audits -> ${viewName}`;
-  const result = await olapModel.loadQuery(query).run({ rowLimit: 10000 });
+  const result = await model.loadQuery(query).run({ rowLimit: 10000 });
   return result.data.toObject();
 }
 
@@ -1059,7 +1048,6 @@ async function findAiAuditDetailById(rawId) {
   if (!id) {
     return null;
   }
-  await syncAiAuditOlapIfDirty();
   const rows = await runMalloyView("detail_list", `id = ${id}`);
   return rows[0] || null;
 }
@@ -1070,7 +1058,6 @@ app.get("/ai-audit", async (req, res, next) => {
     const statusFilter = trimStr(req.query.status);
     const rawQ = trimStr(req.query.q);
     const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
-    await syncAiAuditOlapIfDirty();
     const [rows, summaryRows, crossSummary] = await Promise.all([
       runMalloyView("detail_list", whereClause),
       runMalloyView("summary", whereClause),
@@ -1156,7 +1143,6 @@ app.post("/ai-audit", (req, res) => {
       aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
         v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
       );
-      olapDirty = true;
       return res.redirect("/ai-audit");
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -1179,7 +1165,6 @@ app.post("/ai-audit/update/:id", (req, res) => {
       aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
         v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
       );
-      olapDirty = true;
       return res.redirect(`/ai-audit/${target.id}`);
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -1200,7 +1185,6 @@ app.post("/ai-audit/delete/:id", (req, res) => {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
   aiAuditDb.prepare(AI_AUDIT_SQL.deleteById).run(target.id);
-  olapDirty = true;
   res.redirect("/ai-audit");
 });
 
