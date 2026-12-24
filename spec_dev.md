@@ -5,7 +5,7 @@
 - **仕様書全体**: [仕様書トップ（目次・対象アプリ一覧）][spec-top]
 - **関連文書**: [第1部：利用者向け仕様][spec-user] / [第2部：管理者向け仕様][spec-admin]
 
-## 3.1. リポジトリ全体構成と共通設計方針
+## 3.1. リポジトリ全体構成
 
 ```text
 .
@@ -31,22 +31,6 @@
     ├── <resource>_edit.ejs         # 編集画面テンプレート
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
-
-1. **`"use strict";` の徹底**:
-   - サーバ側 JS（`app5.js`）の先頭に `"use strict";` を記述し、厳格モードで実行する。
-2. **授業例（`keiyo2`）と統一した操作設計**:
-   - 一覧（`GET /:resource`）、新規追加フォーム（`GET /:resource/create` → `/public/:resource_add.html`）、新規登録処理（`POST /:resource`）、詳細（`GET /:resource/:id`）、編集フォーム（`GET /:resource/edit/:id`）、更新処理（`POST /:resource/update/:id`）、削除確認・実行（`GET /:resource/delete/:id`・`POST /:resource/delete/:id`）のリソース名とページ遷移を全アプリで統一している。
-   - Express のルート照合順序に依存するため、`GET /:resource/create`、`GET /:resource/edit/:id`、`GET /:resource/delete/:id` を `GET /:resource/:id` より前に定義している。
-   - `keiyo2` では `GET /keiyo2/delete/:number` で即時削除していたのに対し、自作アプリでは誤削除防止のため削除確認ページ（`GET /:resource/delete/:id`）を経由して `POST /:resource/delete/:id` で削除する構成としている。
-3. **サーバ側バリデーションと統一 HTTP ステータス**:
-   - 入力値の検証をサーバ側で一元化し、必須項目欠落・型不正・重複・範囲外は `400 Bad Request`（新規登録は `views/error.ejs`、更新は編集画面再描画）、対象 ID 不在は `404 Not Found`、予期しない内部例外は共通エラーハンドラで `500 Internal Server Error`（`views/error.ejs`）を返す。
-4. **SQL の外部管理と OLTP / OLAP 分離**:
-   - SQL 文を `sql/*.sql` に外出しし、起動時に `loadSqlQueries()` で読み込んで `db.prepare()` に位置パラメータを渡すことで、JS と SQL の責務分離および SQL インジェクション防止を両立している。
-   - `/ai-audit` の参照・集計（一覧・詳細・サマリ・クロス集計）は `malloy/ai_audit.malloy` と常駐インメモリ DuckDB に分離し、登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期している。
-5. **共通のページ遷移トリガーと操作後の表示内容（PRG パターン）**:
-   - 一覧画面からは、上部の追加ボタン（`GET /:resource/create`）、テーブル行内の名称リンクまたは「詳細」ボタン（`GET /:resource/:id`）、「編集」ボタン（`GET /:resource/edit/:id`）、「削除」ボタン（`GET /:resource/delete/:id`）をクリックして各画面へ遷移する。
-   - 新規登録（`POST /:resource`）および削除実行（`POST /:resource/delete/:id`）の成功時は `302` リダイレクトで一覧画面（`/:resource`）へ遷移し、追加・削除が反映された最新の一覧テーブルとサマリバーを表示する。
-   - 更新実行（`POST /:resource/update/:id`）の成功時は `302` リダイレクトで詳細画面（`/:resource/:id`）へ遷移し、更新後の全項目を表示する。一方で入力不正・重複エラー時は HTTP `400` で編集画面を再描画し、送信値を入力欄に保持したままエラーメッセージを表示する。
 
 ## 3.2. システム1：授業・時間割管理（`/classes`）
 
