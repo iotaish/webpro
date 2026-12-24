@@ -437,7 +437,7 @@ app.get("/classes/create", (req, res) => {
 app.get("/classes/edit/:id", (req, res) => {
   const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
+    return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
   res.render("classes_edit", { data: detail, days: ALLOWED_CLASS_DAYS, error: null });
 });
@@ -480,7 +480,7 @@ app.post("/classes", (req, res) => {
 app.post("/classes/update/:id", (req, res) => {
   const target = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!target) {
-    return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
+    return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
   const parsed = parseClassPayload(req.body);
   if (parsed.error) {
@@ -654,23 +654,17 @@ app.get("/backlog/create", (req, res) => {
   res.redirect("/public/backlog_add.html");
 });
 
+const BACKLOG_EDIT_CTX = {
+  types: ALLOWED_BACKLOG_TYPES,
+  statuses: ALLOWED_BACKLOG_STATUSES
+};
+
 app.get("/backlog/edit/:id", (req, res) => {
   const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("backlog_edit", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: null
-    });
+    return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
-  res.render("backlog_edit", {
-    data: detail,
-    types: ALLOWED_BACKLOG_TYPES,
-    statuses: ALLOWED_BACKLOG_STATUSES,
-    error: null
-  });
+  res.render("backlog_edit", { data: detail, ...BACKLOG_EDIT_CTX, error: null });
 });
 
 app.get("/backlog/delete/:id", (req, res) => {
@@ -711,22 +705,11 @@ app.post("/backlog", (req, res) => {
 app.post("/backlog/update/:id", (req, res) => {
   const target = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!target) {
-    return res.status(404).render("backlog_edit", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: null
-    });
+    return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
   const parsed = parseBacklogPayload(req.body);
   if (parsed.error) {
-    return res.status(400).render("backlog_edit", {
-      data: { id: target.id, ...req.body },
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: parsed.error
-    });
+    return res.status(400).render("backlog_edit", { data: { id: target.id, ...req.body }, ...BACKLOG_EDIT_CTX, error: parsed.error });
   }
   const v = parsed.value;
   try {
@@ -737,8 +720,7 @@ app.post("/backlog/update/:id", (req, res) => {
     if (isUniqueConstraintError(err)) {
       return res.status(400).render("backlog_edit", {
         data: { id: target.id, ...req.body },
-        types: ALLOWED_BACKLOG_TYPES,
-        statuses: ALLOWED_BACKLOG_STATUSES,
+        ...BACKLOG_EDIT_CTX,
         error: "同じタイトル・種別・媒体のアイテムがすでに登録されています。"
       });
     }
@@ -991,14 +973,14 @@ function parseAiAuditPayload(body) {
   if (!ALLOWED_AI_STATUSES.includes(status)) {
     return { error: "監査ステータスは 継続中 / 要見直し / 解約候補 のいずれかを指定してください。" };
   }
-  if (!Number.isFinite(contractFeeUsd) || contractFeeUsd < 0 || contractFeeUsd > 10000) {
-    return { error: "契約額は 0〜10000 の数値で指定してください。" };
-  }
-  if (!Number.isFinite(inputTokensM) || inputTokensM < 0 || inputTokensM > 10000) {
-    return { error: "月間入力トークン数は 0〜10000 の数値で指定してください。" };
-  }
-  if (!Number.isFinite(outputTokensM) || outputTokensM < 0 || outputTokensM > 10000) {
-    return { error: "月間出力トークン数は 0〜10000 の数値で指定してください。" };
+  for (const [val, label] of [
+    [contractFeeUsd, "契約額"],
+    [inputTokensM, "月間入力トークン数"],
+    [outputTokensM, "月間出力トークン数"]
+  ]) {
+    if (!Number.isFinite(val) || val < 0 || val > 10000) {
+      return { error: `${label}は 0〜10000 の数値で指定してください。` };
+    }
   }
 
   return {
@@ -1142,20 +1124,12 @@ app.get("/ai-audit/create", (req, res) => {
 app.get("/ai-audit/edit/:id", async (req, res, next) => {
   try {
     const detail = await findAiAuditDetailById(req.params.id);
-    const models = listAiModels();
     if (!detail) {
-      return res.status(404).render("ai_audit_edit", {
-        data: null,
-        id: req.params.id,
-        models,
-        billingCycles: ALLOWED_AI_BILLING_CYCLES,
-        statuses: ALLOWED_AI_STATUSES,
-        error: null
-      });
+      return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
     }
     res.render("ai_audit_edit", {
       data: detail,
-      models,
+      models: listAiModels(),
       billingCycles: ALLOWED_AI_BILLING_CYCLES,
       statuses: ALLOWED_AI_STATUSES,
       error: null
@@ -1211,26 +1185,17 @@ app.post("/ai-audit", (req, res) => {
 
 app.post("/ai-audit/update/:id", (req, res) => {
   const target = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, req.params.id);
-  const models = listAiModels();
   if (!target) {
-    return res.status(404).render("ai_audit_edit", {
-      data: null,
-      id: req.params.id,
-      models,
-      billingCycles: ALLOWED_AI_BILLING_CYCLES,
-      statuses: ALLOWED_AI_STATUSES,
-      error: null
-    });
+    return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
   }
+  const editCtx = {
+    models: listAiModels(),
+    billingCycles: ALLOWED_AI_BILLING_CYCLES,
+    statuses: ALLOWED_AI_STATUSES
+  };
   const parsed = parseAiAuditPayload(req.body);
   if (parsed.error) {
-    return res.status(400).render("ai_audit_edit", {
-      data: { id: target.id, ...req.body },
-      models,
-      billingCycles: ALLOWED_AI_BILLING_CYCLES,
-      statuses: ALLOWED_AI_STATUSES,
-      error: parsed.error
-    });
+    return res.status(400).render("ai_audit_edit", { data: { id: target.id, ...req.body }, ...editCtx, error: parsed.error });
   }
   const v = parsed.value;
   try {
@@ -1241,9 +1206,7 @@ app.post("/ai-audit/update/:id", (req, res) => {
     if (isUniqueConstraintError(err)) {
       return res.status(400).render("ai_audit_edit", {
         data: { id: target.id, ...req.body },
-        models,
-        billingCycles: ALLOWED_AI_BILLING_CYCLES,
-        statuses: ALLOWED_AI_STATUSES,
+        ...editCtx,
         error: "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。"
       });
     }
