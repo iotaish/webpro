@@ -287,7 +287,7 @@ function parsePositiveIntId(raw) {
 
 function findRowById(database, sql, rawId) {
   const id = parsePositiveIntId(rawId);
-  return id ? database.prepare(sql).get(id) || null : null;
+  return id ? database.prepare(sql).get({ id }) || null : null;
 }
 
 function renderBadRequest(res, error, backUrl, listUrl) {
@@ -372,7 +372,7 @@ db.exec(CLASS_SQL.createTable);
 if (!dbExists) {
   const insert = db.prepare(CLASS_SQL.insert);
   for (const item of INITIAL_CLASSES) {
-    insert.run(item.course, item.day, item.period, item.room, item.teacher, item.credits, item.memo);
+    insert.run(item);
   }
 }
 
@@ -417,10 +417,7 @@ app.get("/classes", (req, res) => {
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
-  const rows = db.prepare(CLASS_SQL.list).all(
-    dayFilter, dayFilter,
-    keyword, likePattern, likePattern, likePattern, likePattern
-  );
+  const rows = db.prepare(CLASS_SQL.list).all({ day: dayFilter, keyword, like: likePattern });
 
   res.render("classes", {
     data: rows,
@@ -464,11 +461,8 @@ app.post("/classes", (req, res) => {
   const parsed = parseClassPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      db.prepare(CLASS_SQL.insert).run(
-        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo
-      );
+      db.prepare(CLASS_SQL.insert).run(parsed.value);
       return res.redirect("/classes");
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -486,11 +480,8 @@ app.post("/classes/update/:id", (req, res) => {
   const parsed = parseClassPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      db.prepare(CLASS_SQL.update).run(
-        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo, target.id
-      );
+      db.prepare(CLASS_SQL.update).run({ ...parsed.value, id: target.id });
       return res.redirect(`/classes/${target.id}`);
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -505,7 +496,7 @@ app.post("/classes/delete/:id", (req, res) => {
   if (!target) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
-  db.prepare(CLASS_SQL.deleteById).run(target.id);
+  db.prepare(CLASS_SQL.deleteById).run({ id: target.id });
   res.redirect("/classes");
 });
 
@@ -565,15 +556,7 @@ backlogDb.exec(BACKLOG_SQL.createTable);
 if (!backlogDbExists) {
   const insertBacklog = backlogDb.prepare(BACKLOG_SQL.insert);
   for (const item of INITIAL_BACKLOG) {
-    insertBacklog.run(
-      item.title,
-      item.type,
-      item.platform,
-      item.yearsStacked,
-      item.estimatedHours,
-      item.status,
-      item.memo
-    );
+    insertBacklog.run(item);
   }
 }
 
@@ -626,11 +609,7 @@ app.get("/backlog", (req, res) => {
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
-  const rows = backlogDb.prepare(BACKLOG_SQL.list).all(
-    typeFilter, typeFilter,
-    statusFilter, statusFilter,
-    keyword, likePattern, likePattern, likePattern
-  );
+  const rows = backlogDb.prepare(BACKLOG_SQL.list).all({ type: typeFilter, status: statusFilter, keyword, like: likePattern });
 
   res.render("backlog", {
     data: rows,
@@ -681,11 +660,8 @@ app.post("/backlog", (req, res) => {
   const parsed = parseBacklogPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      backlogDb.prepare(BACKLOG_SQL.insert).run(
-        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo
-      );
+      backlogDb.prepare(BACKLOG_SQL.insert).run(parsed.value);
       return res.redirect("/backlog");
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -703,11 +679,8 @@ app.post("/backlog/update/:id", (req, res) => {
   const parsed = parseBacklogPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      backlogDb.prepare(BACKLOG_SQL.update).run(
-        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo, target.id
-      );
+      backlogDb.prepare(BACKLOG_SQL.update).run({ ...parsed.value, id: target.id });
       return res.redirect(`/backlog/${target.id}`);
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -722,7 +695,7 @@ app.post("/backlog/delete/:id", (req, res) => {
   if (!target) {
     return res.status(404).render("backlog_delete", { data: null, id: req.params.id });
   }
-  backlogDb.prepare(BACKLOG_SQL.deleteById).run(target.id);
+  backlogDb.prepare(BACKLOG_SQL.deleteById).run({ id: target.id });
   res.redirect("/backlog");
 });
 
@@ -912,20 +885,11 @@ aiAuditDb.exec(AI_AUDIT_SQL.createTables);
 if (!aiAuditDbExists) {
   const insertModel = aiAuditDb.prepare(AI_AUDIT_SQL.insertModel);
   for (const model of INITIAL_AI_MODELS) {
-    insertModel.run(model.provider, model.modelName, model.grade, model.inputPricePer1M, model.outputPricePer1M);
+    insertModel.run(model);
   }
   const insertAudit = aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit);
   for (const item of INITIAL_AI_AUDITS) {
-    insertAudit.run(
-      item.serviceName,
-      item.modelId,
-      item.billingCycle,
-      item.contractFeeUsd,
-      item.inputTokensM,
-      item.outputTokensM,
-      item.status,
-      item.memo
-    );
+    insertAudit.run(item);
   }
 }
 
@@ -951,7 +915,7 @@ function parseAiAuditPayload(body) {
   if (!serviceName || !modelId || !billingCycle) {
     return { error: "サービス・プラン名・利用モデル・契約周期は必須です。" };
   }
-  const modelExists = aiAuditDb.prepare(AI_AUDIT_SQL.findModelId).get(modelId);
+  const modelExists = aiAuditDb.prepare(AI_AUDIT_SQL.findModelId).get({ id: modelId });
   if (!modelExists) {
     return { error: "指定された利用モデルが存在しません。" };
   }
@@ -1138,11 +1102,8 @@ app.post("/ai-audit", (req, res) => {
   const parsed = parseAiAuditPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
-        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
-      );
+      aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(parsed.value);
       return res.redirect("/ai-audit");
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -1160,11 +1121,8 @@ app.post("/ai-audit/update/:id", (req, res) => {
   const parsed = parseAiAuditPayload(req.body);
   let error = parsed.error || null;
   if (!error) {
-    const v = parsed.value;
     try {
-      aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
-        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
-      );
+      aiAuditDb.prepare(AI_AUDIT_SQL.update).run({ ...parsed.value, id: target.id });
       return res.redirect(`/ai-audit/${target.id}`);
     } catch (err) {
       if (!isUniqueConstraintError(err)) throw err;
@@ -1184,7 +1142,7 @@ app.post("/ai-audit/delete/:id", (req, res) => {
   if (!target) {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
-  aiAuditDb.prepare(AI_AUDIT_SQL.deleteById).run(target.id);
+  aiAuditDb.prepare(AI_AUDIT_SQL.deleteById).run({ id: target.id });
   res.redirect("/ai-audit");
 });
 
