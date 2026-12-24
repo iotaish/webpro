@@ -5,7 +5,7 @@
 - **仕様書全体**: [仕様書トップ（目次・対象アプリ一覧）][spec-top]
 - **関連文書**: [第1部：利用者向け仕様][spec-user] / [第2部：管理者向け仕様][spec-admin]
 
-## 3.1. リポジトリ全体構成と共通設計方針
+## 3.1. リポジトリ全体構成
 
 ```text
 .
@@ -19,7 +19,7 @@
 ├── sql/                            # 外部 SQL クエリ定義（-- name: 区切り）
 │   └── <resource>.sql              # 各アプリ用のテーブル定義・CRUD・検索クエリ
 ├── malloy/                         # OLAP セマンティックモデル定義
-│   └── ai_audit.malloy             # /ai-audit 用クロス集計モデル
+│   └── ai_audit.malloy             # /ai-audit 用セマンティックモデル（一覧・詳細・サマリ・クロス集計）
 ├── public/                         # 静的ファイル（新規追加フォーム HTML・CSS）
 │   ├── app.css                     # 全アプリ共通スタイルシート
 │   └── <resource>_add.html         # 各アプリの新規追加フォーム
@@ -31,22 +31,6 @@
     ├── <resource>_edit.ejs         # 編集画面テンプレート
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
-
-1. **`"use strict";` の徹底**:
-   - サーバ側 JS（`app5.js`）の先頭に `"use strict";` を記述し、厳格モードで実行する。
-2. **授業例（`keiyo2`）と統一した操作設計**:
-   - 一覧（`GET /:resource`）、新規追加フォーム（`GET /:resource/create` → `/public/:resource_add.html`）、新規登録処理（`POST /:resource`）、詳細（`GET /:resource/:id`）、編集フォーム（`GET /:resource/edit/:id`）、更新処理（`POST /:resource/update/:id`）、削除確認・実行（`GET /:resource/delete/:id`・`POST /:resource/delete/:id`）のリソース名とページ遷移を全アプリで統一している。
-   - Express のルート照合順序に依存するため、`GET /:resource/create`、`GET /:resource/edit/:id`、`GET /:resource/delete/:id` を `GET /:resource/:id` より前に定義している。
-   - `keiyo2` では `GET /keiyo2/delete/:number` で即時削除していたのに対し、自作アプリでは誤削除防止のため削除確認ページ（`GET /:resource/delete/:id`）を経由して `POST /:resource/delete/:id` で削除する構成としている。
-3. **サーバ側バリデーションと統一 HTTP ステータス**:
-   - 入力値の検証をサーバ側で一元化し、必須項目欠落・型不正・重複・範囲外は `400 Bad Request`（新規登録は `views/error.ejs`、更新は編集画面再描画）、対象 ID 不在は `404 Not Found`、予期しない内部例外は共通エラーハンドラで `500 Internal Server Error`（`views/error.ejs`）を返す。
-4. **SQL の外部管理と OLTP / OLAP 分離**:
-   - SQL 文を `sql/*.sql` に外出しし、起動時に `loadSqlQueries()` で読み込んで `db.prepare()` に位置パラメータを渡すことで、JS と SQL の責務分離および SQL インジェクション防止を両立している。
-   - `/ai-audit` のクロス集計は `malloy/ai_audit.malloy` と常駐インメモリ DuckDB に分離し、登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期している。
-5. **共通のページ遷移トリガーと操作後の表示内容（PRG パターン）**:
-   - 一覧画面からは、上部の追加ボタン（`GET /:resource/create`）、テーブル行内の名称リンクまたは「詳細」ボタン（`GET /:resource/:id`）、「編集」ボタン（`GET /:resource/edit/:id`）、「削除」ボタン（`GET /:resource/delete/:id`）をクリックして各画面へ遷移する。
-   - 新規登録（`POST /:resource`）および削除実行（`POST /:resource/delete/:id`）の成功時は `302` リダイレクトで一覧画面（`/:resource`）へ遷移し、追加・削除が反映された最新の一覧テーブルとサマリバーを表示する。
-   - 更新実行（`POST /:resource/update/:id`）の成功時は `302` リダイレクトで詳細画面（`/:resource/:id`）へ遷移し、更新後の全項目を表示する。一方で入力不正・重複エラー時は HTTP `400` で編集画面を再描画し、送信値を入力欄に保持したままエラーメッセージを表示する。
 
 ## 3.2. システム1：授業・時間割管理（`/classes`）
 
@@ -287,11 +271,12 @@ flowchart LR
 
    - **一意制約・外部キー制約**: `FOREIGN KEY (modelId) REFERENCES ai_models(id)` および `(serviceName, modelId, billingCycle)` の複合 `UNIQUE` 制約を設定しており、存在しない `modelId` 指定や同一サービス・モデル・周期の重複登録は HTTP `400` エラーとなる。
 
-3. **正規化・損益計算・Malloy OLAP クロス集計仕様**:
-   - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として算出する。
-   - **API 理論額（`apiEquivalentUsd`）**: `ai_audits` と `ai_models` を `modelId = ai_models.id` で結合し、`inputTokensM * inputPricePer1M + outputTokensM * outputPricePer1M` で算出する。
+3. **正規化・損益計算・Malloy OLAP 参照／集計仕様**:
+   - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合し、単価・計算式・集計定義を 1 ファイル（SSOT）に集約している。
+   - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
+   - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
    - **定額 vs API 理論額の損益（`savingsUsd`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値は定額プランの割安（元が取れている状態）、負値は API 従量より割高であることを示す。
-   - **プロバイダ × モデル階級クロス集計（Malloy）**: `malloy/ai_audit.malloy`（`cross_summary` ビュー）を用い、常駐インメモリ DuckDB 上で絞り込み結果に対する件数・月額定額合計・API 理論額合計・差額合計を算出する。登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期（`DELETE`＋`INSERT`）する。
+   - **Malloy 3 ビューによる参照統一**: 常駐インメモリ DuckDB 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期（`DELETE`＋`INSERT`）し、読み取り前に必ず同期完了を待機する。
 
 ### 3.4.3. ルート仕様
 
@@ -310,11 +295,11 @@ flowchart LR
 
 - **一覧・絞り込み・クロス集計（`GET /ai-audit`）**:
   - **画面構造**: 上部にサマリカード（表示件数・月額定額合計・API理論額合計・差額および損益判定）、「＋ 新しい監査項目を追加する」ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル、その下部に「プロバイダ × モデル階級別 クロス集計」テーブルおよび折りたたみ式の「主要 AI プロバイダのプラン体系リファレンス」を配置する。
-  - **集計・検索仕様**: 一覧は `ai_audits` と `ai_models` を `JOIN` し、条件指定時はモデル階級・ステータス一致と `LOWER(serviceName / modelName / provider / memo) LIKE ?` で絞り込む。クロス集計は同一フィルタ条件を Malloy クエリへ渡して常駐インメモリ DuckDB 上で実行する。
+  - **集計・検索仕様**: 一覧・サマリ・クロス集計はいずれも `buildMalloyWhere()` で組み立てた同一 `where` 条件を用いて `malloy/ai_audit.malloy` の `detail_list` / `summary` / `cross_summary` を常駐インメモリ DuckDB 上で並列実行する（モデル階級・ステータス一致、および `lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` による大文字小文字を区別しない部分一致）。`cross_summary` のモデル階級順はサーバ側（`AI_GRADE_ORDER`）で `Frontier` → `Standard` → `Mini` に並べ替える。
 - **新規追加（`GET /ai-audit/create`, `POST /ai-audit`）**:
   - `GET /ai-audit/create` は `public/ai_audit_add.html` へリダイレクトし、初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）付きフォームを表示する。「登録」ボタン送信後は `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約検証を行い、成功時は挿入 ID を DuckDB 差分同期キューへ追加した上で `/ai-audit` へリダイレクトし、最新一覧・サマリ・クロス集計を表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
 - **詳細表示（`GET /ai-audit/:id`）**:
-  - 一覧のサービス名リンクまたは「詳細」ボタンから遷移し、`ai_models` と結合したモデル API 単価・月額換算定額・API理論額・差額を含む全項目を表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
+  - 一覧のサービス名リンクまたは「詳細」ボタンから遷移し、Malloy の `detail_list` ビューから取得したモデル API 単価・月額換算定額・API理論額・差額を含む全項目を表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
 - **編集・更新（`GET /ai-audit/edit/:id`, `POST /ai-audit/update/:id`）**:
   - 一覧または詳細の「編集」ボタンから遷移し、DB の `ai_models` 一覧を動的に反映した編集フォームを表示する。「変更を保存」ボタン送信後、成功時は対象 ID を DuckDB へ差分同期し `/ai-audit/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
 - **削除確認・実行（`GET /ai-audit/delete/:id`, `POST /ai-audit/delete/:id`）**:
@@ -374,8 +359,8 @@ flowchart LR
 | 技術名 | 概要 | 採用の理由 |
 | --- | --- | --- |
 | `node:sqlite`（`DatabaseSync`） | Node.js 標準組み込みの同期型 SQLite データベースモジュール | 追加の外部 npm パッケージやネイティブビルドを不要にしつつ、Node.js 標準機能だけでデータをファイル永続化（`.db`）できるため採用。 |
-| SQL（`sql/*.sql` 外出し・プリペアドステートメント・`JOIN`） | リレーショナル DB に対するクエリ言語。`sql/*.sql` に `-- name:` 区切りで外出しし、`db.prepare()` でパラメータ化して実行する | 授業ではメモリ内配列のみ扱ったが、マスタ結合（`/ai-audit` の `JOIN`）や SQL インジェクション対策、および JS コードからの SQL 文字列分離による保守性向上のため採用。 |
-| Malloy（`malloy/*.malloy` による OLAP 集計） | リレーション・計算ディメンション・メジャーを宣言的に記述し、バックエンド上で集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` のプロバイダ × モデル階級クロス集計を SQL 手書きから切り離し、OLTP と OLAP の責務を明確に分離するため採用。 |
+| SQL（`sql/*.sql` 外出し・プリペアドステートメント） | リレーショナル DB に対するクエリ言語。`sql/*.sql` に `-- name:` 区切りで外出しし、`db.prepare()` でパラメータ化して実行する | 授業ではメモリ内配列のみ扱ったが、永続化データに対する SQL インジェクション対策、および JS コードからの SQL 文字列分離による保守性向上のため採用。 |
+| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_list` / `summary` / `cross_summary`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向・ベクトル化実行エンジンを備えた組み込み型 OLAP データベース（今回は `:memory:` で使用） | Malloy の実行バックエンドとして、ディスク保存を行わずに高速な多次元集計（OLAP）をプロセス内で完結させるため採用。 |
 
 [spec-top]: spec.md
