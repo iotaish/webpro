@@ -22,16 +22,6 @@ CREATE TABLE IF NOT EXISTS ai_audits (
   UNIQUE(serviceName, modelId, billingCycle)
 );
 
--- name: ensureUniqueIndex
-CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_audits_unique
-ON ai_audits (serviceName, modelId, billingCycle);
-
--- name: modelsTableInfo
-PRAGMA table_info(ai_models);
-
--- name: auditsTableInfo
-PRAGMA table_info(ai_audits);
-
 -- name: insertModel
 INSERT INTO ai_models (provider, modelName, grade, inputPricePer1M, outputPricePer1M)
 VALUES (?, ?, ?, ?, ?);
@@ -49,20 +39,6 @@ ORDER BY id ASC;
 SELECT id
 FROM ai_models
 WHERE id = ?;
-
--- name: listRawAudits
-SELECT
-  id,
-  serviceName,
-  modelId,
-  billingCycle,
-  contractFeeUsd,
-  inputTokensM,
-  outputTokensM,
-  status,
-  memo
-FROM ai_audits
-ORDER BY id ASC;
 
 -- name: findRawById
 SELECT

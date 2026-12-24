@@ -1,5 +1,5 @@
 -- name: createTable
-CREATE TABLE backlog (
+CREATE TABLE IF NOT EXISTS backlog (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
   type TEXT NOT NULL,
@@ -10,13 +10,6 @@ CREATE TABLE backlog (
   memo TEXT NOT NULL DEFAULT '',
   UNIQUE(title, type, platform)
 );
-
--- name: ensureUniqueIndex
-CREATE UNIQUE INDEX IF NOT EXISTS idx_backlog_unique
-ON backlog (title, type, platform);
-
--- name: tableInfo
-PRAGMA table_info(backlog);
 
 -- name: list
 SELECT id, title, type, platform, yearsStacked, estimatedHours, status, memo

@@ -237,7 +237,7 @@ function openSqliteDb(envKey, defaultFilename) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const exists = fs.existsSync(filePath);
   const database = new DatabaseSync(filePath);
-  return { db: database, exists };
+  return { db: database, exists, filePath };
 }
 
 function loadSqlQueries(filename) {
@@ -263,9 +263,31 @@ function loadSqlQueries(filename) {
   return queries;
 }
 
+function trimStr(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function parseOptionalNumber(raw, fallback) {
+  if (raw === undefined || raw === null) {
+    return fallback;
+  }
+  if (typeof raw === "boolean") {
+    return NaN;
+  }
+  if (typeof raw === "string" && raw.trim() === "") {
+    return fallback;
+  }
+  return Number(raw);
+}
+
 function parsePositiveIntId(raw) {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function findRowById(database, sql, rawId) {
+  const id = parsePositiveIntId(rawId);
+  return id ? database.prepare(sql).get(id) || null : null;
 }
 
 function renderBadRequest(res, error, backUrl, listUrl) {
@@ -346,43 +368,25 @@ const INITIAL_CLASSES = [
 
 const CLASS_SQL = loadSqlQueries("classes.sql");
 
-function createClassesTable(database) {
-  database.exec(CLASS_SQL.createTable);
-}
-
+db.exec(CLASS_SQL.createTable);
 if (!dbExists) {
-  createClassesTable(db);
   const insert = db.prepare(CLASS_SQL.insert);
   for (const item of INITIAL_CLASSES) {
     insert.run(item.course, item.day, item.period, item.room, item.teacher, item.credits, item.memo);
-  }
-} else {
-  const existingCols = db.prepare(CLASS_SQL.tableInfo).all();
-  if (existingCols.length === 0) {
-    createClassesTable(db);
-  } else {
-    try {
-      db.exec(CLASS_SQL.ensureUniqueIndex);
-    } catch {}
   }
 }
 
 const ALLOWED_CLASS_DAYS = ["月", "火", "水", "木", "金", "土"];
 
-function findClassById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  return id ? db.prepare(CLASS_SQL.findById).get(id) : null;
-}
-
 function parseClassPayload(body) {
   const data = body || {};
-  const course = typeof data.course === "string" ? data.course.trim() : "";
-  const day = typeof data.day === "string" ? data.day.trim() : "";
-  const period = typeof data.period === "string" ? data.period.trim() : "";
-  const room = typeof data.room === "string" ? data.room.trim() : "";
-  const teacher = typeof data.teacher === "string" ? data.teacher.trim() : "";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
-  const creditsRaw = data.credits === undefined || data.credits === "" ? 2 : Number(data.credits);
+  const course = trimStr(data.course);
+  const day = trimStr(data.day);
+  const period = trimStr(data.period);
+  const room = trimStr(data.room);
+  const teacher = trimStr(data.teacher);
+  const memo = trimStr(data.memo);
+  const creditsRaw = parseOptionalNumber(data.credits, 2);
 
   if (!course || !day || !period || !room) {
     return { error: "科目名・曜日・時限・教室は必須です。" };
@@ -408,8 +412,8 @@ function parseClassPayload(body) {
 }
 
 app.get("/classes", (req, res) => {
-  const dayFilter = typeof req.query.day === "string" ? req.query.day.trim() : "";
-  const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const dayFilter = trimStr(req.query.day);
+  const rawQ = trimStr(req.query.q);
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
@@ -422,7 +426,7 @@ app.get("/classes", (req, res) => {
     data: rows,
     days: ALLOWED_CLASS_DAYS,
     day: dayFilter,
-    q: typeof req.query.q === "string" ? req.query.q.trim() : ""
+    q: rawQ
   });
 });
 
@@ -431,15 +435,15 @@ app.get("/classes/create", (req, res) => {
 });
 
 app.get("/classes/edit/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
+    return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
   res.render("classes_edit", { data: detail, days: ALLOWED_CLASS_DAYS, error: null });
 });
 
 app.get("/classes/delete/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
@@ -447,65 +451,57 @@ app.get("/classes/delete/:id", (req, res) => {
 });
 
 app.get("/classes/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("classes_detail", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS });
+    return res.status(404).render("classes_detail", { data: null, id: req.params.id });
   }
-  res.render("classes_detail", { data: detail, days: ALLOWED_CLASS_DAYS });
+  res.render("classes_detail", { data: detail });
 });
+
+const CLASS_DUP_ERROR = "同じ科目名・曜日・時限・教室の授業がすでに登録されています。";
 
 app.post("/classes", (req, res) => {
   const parsed = parseClassPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/classes/create", "/classes");
-  }
-  const v = parsed.value;
-  try {
-    db.prepare(CLASS_SQL.insert).run(
-      v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じ科目名・曜日・時限・教室の授業がすでに登録されています。", "/classes/create", "/classes");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      db.prepare(CLASS_SQL.insert).run(
+        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo
+      );
+      return res.redirect("/classes");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = CLASS_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect("/classes");
+  return renderBadRequest(res, error, "/classes/create", "/classes");
 });
 
 app.post("/classes/update/:id", (req, res) => {
-  const target = findClassById(req.params.id);
+  const target = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!target) {
-    return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
+    return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
   const parsed = parseClassPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("classes_edit", {
-      data: { id: target.id, ...req.body },
-      days: ALLOWED_CLASS_DAYS,
-      error: parsed.error
-    });
-  }
-  const v = parsed.value;
-  try {
-    db.prepare(CLASS_SQL.update).run(
-      v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("classes_edit", {
-        data: { id: target.id, ...req.body },
-        days: ALLOWED_CLASS_DAYS,
-        error: "同じ科目名・曜日・時限・教室の授業がすでに登録されています。"
-      });
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      db.prepare(CLASS_SQL.update).run(
+        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo, target.id
+      );
+      return res.redirect(`/classes/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = CLASS_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect(`/classes/${target.id}`);
+  return res.status(400).render("classes_edit", { data: { id: target.id, ...req.body }, days: ALLOWED_CLASS_DAYS, error });
 });
 
 app.post("/classes/delete/:id", (req, res) => {
-  const target = findClassById(req.params.id);
+  const target = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
@@ -514,11 +510,6 @@ app.post("/classes/delete/:id", (req, res) => {
 });
 
 const { db: backlogDb, exists: backlogDbExists } = openSqliteDb("BACKLOG_DB_PATH", "backlog.db");
-
-function findBacklogById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  return id ? backlogDb.prepare(BACKLOG_SQL.findById).get(id) : null;
-}
 
 const INITIAL_BACKLOG = [
   {
@@ -570,12 +561,8 @@ const INITIAL_BACKLOG = [
 
 const BACKLOG_SQL = loadSqlQueries("backlog.sql");
 
-function createBacklogTable(database) {
-  database.exec(BACKLOG_SQL.createTable);
-}
-
+backlogDb.exec(BACKLOG_SQL.createTable);
 if (!backlogDbExists) {
-  createBacklogTable(backlogDb);
   const insertBacklog = backlogDb.prepare(BACKLOG_SQL.insert);
   for (const item of INITIAL_BACKLOG) {
     insertBacklog.run(
@@ -588,39 +575,20 @@ if (!backlogDbExists) {
       item.memo
     );
   }
-} else {
-  const existingCols = backlogDb.prepare(BACKLOG_SQL.tableInfo).all();
-  if (existingCols.length === 0) {
-    createBacklogTable(backlogDb);
-  } else {
-    try {
-      backlogDb.exec(BACKLOG_SQL.ensureUniqueIndex);
-    } catch {}
-  }
 }
 
 const ALLOWED_BACKLOG_TYPES = ["ゲーム", "書籍"];
 const ALLOWED_BACKLOG_STATUSES = ["未着手", "進行中", "完了", "断念"];
 
-function parseOptionalInt(raw, fallback) {
-  if (raw === undefined || raw === null || raw === "") {
-    return fallback;
-  }
-  if (typeof raw === "boolean") {
-    return NaN;
-  }
-  return Number(raw);
-}
-
 function parseBacklogPayload(body) {
   const data = body || {};
-  const title = typeof data.title === "string" ? data.title.trim() : "";
-  const type = typeof data.type === "string" ? data.type.trim() : "";
-  const platform = typeof data.platform === "string" ? data.platform.trim() : "";
-  const status = typeof data.status === "string" && data.status.trim() ? data.status.trim() : "未着手";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
-  const yearsStacked = parseOptionalInt(data.yearsStacked, 0);
-  const estimatedHours = parseOptionalInt(data.estimatedHours, 10);
+  const title = trimStr(data.title);
+  const type = trimStr(data.type);
+  const platform = trimStr(data.platform);
+  const status = trimStr(data.status) || "未着手";
+  const memo = trimStr(data.memo);
+  const yearsStacked = parseOptionalNumber(data.yearsStacked, 0);
+  const estimatedHours = parseOptionalNumber(data.estimatedHours, 10);
 
   if (!title || !type || !platform) {
     return { error: "タイトル・種別・媒体/プラットフォームは必須です。" };
@@ -652,9 +620,9 @@ function parseBacklogPayload(body) {
 }
 
 app.get("/backlog", (req, res) => {
-  const typeFilter = typeof req.query.type === "string" ? req.query.type.trim() : "";
-  const statusFilter = typeof req.query.status === "string" ? req.query.status.trim() : "";
-  const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const typeFilter = trimStr(req.query.type);
+  const statusFilter = trimStr(req.query.status);
+  const rawQ = trimStr(req.query.q);
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
@@ -670,7 +638,7 @@ app.get("/backlog", (req, res) => {
     statuses: ALLOWED_BACKLOG_STATUSES,
     type: typeFilter,
     status: statusFilter,
-    q: typeof req.query.q === "string" ? req.query.q.trim() : ""
+    q: rawQ
   });
 });
 
@@ -678,27 +646,21 @@ app.get("/backlog/create", (req, res) => {
   res.redirect("/public/backlog_add.html");
 });
 
+const BACKLOG_EDIT_CTX = {
+  types: ALLOWED_BACKLOG_TYPES,
+  statuses: ALLOWED_BACKLOG_STATUSES
+};
+
 app.get("/backlog/edit/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("backlog_edit", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: null
-    });
+    return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
-  res.render("backlog_edit", {
-    data: detail,
-    types: ALLOWED_BACKLOG_TYPES,
-    statuses: ALLOWED_BACKLOG_STATUSES,
-    error: null
-  });
+  res.render("backlog_edit", { data: detail, ...BACKLOG_EDIT_CTX, error: null });
 });
 
 app.get("/backlog/delete/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("backlog_delete", { data: null, id: req.params.id });
   }
@@ -706,82 +668,57 @@ app.get("/backlog/delete/:id", (req, res) => {
 });
 
 app.get("/backlog/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("backlog_detail", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES
-    });
+    return res.status(404).render("backlog_detail", { data: null, id: req.params.id });
   }
-  res.render("backlog_detail", {
-    data: detail,
-    types: ALLOWED_BACKLOG_TYPES,
-    statuses: ALLOWED_BACKLOG_STATUSES
-  });
+  res.render("backlog_detail", { data: detail });
 });
+
+const BACKLOG_DUP_ERROR = "同じタイトル・種別・媒体のアイテムがすでに登録されています。";
 
 app.post("/backlog", (req, res) => {
   const parsed = parseBacklogPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/backlog/create", "/backlog");
-  }
-  const v = parsed.value;
-  try {
-    backlogDb.prepare(BACKLOG_SQL.insert).run(
-      v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じタイトル・種別・媒体のアイテムがすでに登録されています。", "/backlog/create", "/backlog");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      backlogDb.prepare(BACKLOG_SQL.insert).run(
+        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo
+      );
+      return res.redirect("/backlog");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = BACKLOG_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect("/backlog");
+  return renderBadRequest(res, error, "/backlog/create", "/backlog");
 });
 
 app.post("/backlog/update/:id", (req, res) => {
-  const target = findBacklogById(req.params.id);
+  const target = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!target) {
-    return res.status(404).render("backlog_edit", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: null
-    });
+    return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
   const parsed = parseBacklogPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("backlog_edit", {
-      data: { id: target.id, ...req.body },
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES,
-      error: parsed.error
-    });
-  }
-  const v = parsed.value;
-  try {
-    backlogDb.prepare(BACKLOG_SQL.update).run(
-      v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("backlog_edit", {
-        data: { id: target.id, ...req.body },
-        types: ALLOWED_BACKLOG_TYPES,
-        statuses: ALLOWED_BACKLOG_STATUSES,
-        error: "同じタイトル・種別・媒体のアイテムがすでに登録されています。"
-      });
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      backlogDb.prepare(BACKLOG_SQL.update).run(
+        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo, target.id
+      );
+      return res.redirect(`/backlog/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = BACKLOG_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect(`/backlog/${target.id}`);
+  return res.status(400).render("backlog_edit", { data: { id: target.id, ...req.body }, ...BACKLOG_EDIT_CTX, error });
 });
 
 app.post("/backlog/delete/:id", (req, res) => {
-  const target = findBacklogById(req.params.id);
+  const target = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("backlog_delete", { data: null, id: req.params.id });
   }
@@ -789,7 +726,7 @@ app.post("/backlog/delete/:id", (req, res) => {
   res.redirect("/backlog");
 });
 
-const { db: aiAuditDb, exists: aiAuditDbExists } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
+const { db: aiAuditDb, exists: aiAuditDbExists, filePath: aiAuditDbPath } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
 
 const INITIAL_AI_MODELS = [
   { provider: "OpenAI", modelName: "GPT-6.2 Astra", grade: "Frontier", inputPricePer1M: 8.0, outputPricePer1M: 40.0 },
@@ -971,12 +908,8 @@ const AI_PLAN_CATALOG = [
 
 const AI_AUDIT_SQL = loadSqlQueries("ai_audit.sql");
 
-function createAiAuditTables(database) {
-  database.exec(AI_AUDIT_SQL.createTables);
-}
-
+aiAuditDb.exec(AI_AUDIT_SQL.createTables);
 if (!aiAuditDbExists) {
-  createAiAuditTables(aiAuditDb);
   const insertModel = aiAuditDb.prepare(AI_AUDIT_SQL.insertModel);
   for (const model of INITIAL_AI_MODELS) {
     insertModel.run(model.provider, model.modelName, model.grade, model.inputPricePer1M, model.outputPricePer1M);
@@ -994,65 +927,26 @@ if (!aiAuditDbExists) {
       item.memo
     );
   }
-} else {
-  const existingModels = aiAuditDb.prepare(AI_AUDIT_SQL.modelsTableInfo).all();
-  const existingAudits = aiAuditDb.prepare(AI_AUDIT_SQL.auditsTableInfo).all();
-  if (existingModels.length === 0 || existingAudits.length === 0) {
-    createAiAuditTables(aiAuditDb);
-  } else {
-    try {
-      aiAuditDb.exec(AI_AUDIT_SQL.ensureUniqueIndex);
-    } catch {}
-  }
 }
 
 const ALLOWED_AI_GRADES = ["Frontier", "Standard", "Mini"];
 const ALLOWED_AI_BILLING_CYCLES = ["月額", "年額", "従量のみ"];
 const ALLOWED_AI_STATUSES = ["継続中", "要見直し", "解約候補"];
 
-function parseOptionalNumber(raw, fallback) {
-  if (raw === undefined || raw === null) {
-    return fallback;
-  }
-  if (typeof raw === "boolean") {
-    return NaN;
-  }
-  if (typeof raw === "string" && raw.trim() === "") {
-    return fallback;
-  }
-  return Number(raw);
-}
-
 function listAiModels() {
   return aiAuditDb.prepare(AI_AUDIT_SQL.listModels).all();
 }
 
-function findRawAiAuditById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  if (!id) {
-    return null;
-  }
-  return aiAuditDb.prepare(AI_AUDIT_SQL.findRawById).get(id) || null;
-}
-
-function buildAiAuditFilter(query) {
-  return {
-    gradeFilter: typeof query.grade === "string" ? query.grade.trim() : "",
-    statusFilter: typeof query.status === "string" ? query.status.trim() : "",
-    rawQ: typeof query.q === "string" ? query.q.trim() : ""
-  };
-}
-
 function parseAiAuditPayload(body) {
   const data = body || {};
-  const serviceName = typeof data.serviceName === "string" ? data.serviceName.trim() : "";
+  const serviceName = trimStr(data.serviceName);
   const modelId = parsePositiveIntId(data.modelId);
-  const billingCycle = typeof data.billingCycle === "string" ? data.billingCycle.trim() : "";
+  const billingCycle = trimStr(data.billingCycle);
   const contractFeeUsd = parseOptionalNumber(data.contractFeeUsd, 0);
   const inputTokensM = parseOptionalNumber(data.inputTokensM, 0);
   const outputTokensM = parseOptionalNumber(data.outputTokensM, 0);
-  const status = typeof data.status === "string" && data.status.trim() ? data.status.trim() : "継続中";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
+  const status = trimStr(data.status) || "継続中";
+  const memo = trimStr(data.memo);
 
   if (!serviceName || !modelId || !billingCycle) {
     return { error: "サービス・プラン名・利用モデル・契約周期は必須です。" };
@@ -1067,14 +961,14 @@ function parseAiAuditPayload(body) {
   if (!ALLOWED_AI_STATUSES.includes(status)) {
     return { error: "監査ステータスは 継続中 / 要見直し / 解約候補 のいずれかを指定してください。" };
   }
-  if (!Number.isFinite(contractFeeUsd) || contractFeeUsd < 0 || contractFeeUsd > 10000) {
-    return { error: "契約額は 0〜10000 の数値で指定してください。" };
-  }
-  if (!Number.isFinite(inputTokensM) || inputTokensM < 0 || inputTokensM > 10000) {
-    return { error: "月間入力トークン数は 0〜10000 の数値で指定してください。" };
-  }
-  if (!Number.isFinite(outputTokensM) || outputTokensM < 0 || outputTokensM > 10000) {
-    return { error: "月間出力トークン数は 0〜10000 の数値で指定してください。" };
+  for (const [val, label] of [
+    [contractFeeUsd, "契約額"],
+    [inputTokensM, "月間入力トークン数"],
+    [outputTokensM, "月間出力トークン数"]
+  ]) {
+    if (!Number.isFinite(val) || val < 0 || val > 10000) {
+      return { error: `${label}は 0〜10000 の数値で指定してください。` };
+    }
   }
 
   return {
@@ -1092,98 +986,35 @@ function parseAiAuditPayload(body) {
 }
 
 const AI_AUDIT_MALLOY = fs.readFileSync(path.join(__dirname, "malloy", "ai_audit.malloy"), "utf8");
-const AI_GRADE_ORDER = { Frontier: 1, Standard: 2, Mini: 3 };
-
-let olapConn = null;
-let olapRuntime = null;
-let olapDirty = true;
-let olapSyncAll = true;
-let olapSyncPromise = null;
-const pendingAuditSyncIds = new Set();
-
-function escapeDuckLiteral(value) {
-  return `'${String(value ?? "").replace(/'/g, "''")}'`;
-}
+const olapConn = new DuckDBConnection({ name: "duckdb", databasePath: ":memory:" });
+const olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
+let olapModelPromise = null;
 
 function escapeMalloyLiteral(value) {
   return `'${String(value ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 }
 
-function buildDuckAuditInsertSql(a) {
-  return `INSERT INTO ai_audits VALUES (${Number(a.id)}, ${escapeDuckLiteral(a.serviceName)}, ${Number(a.modelId)}, ${escapeDuckLiteral(a.billingCycle)}, ${Number(a.contractFeeUsd)}, ${Number(a.inputTokensM)}, ${Number(a.outputTokensM)}, ${escapeDuckLiteral(a.status)}, ${escapeDuckLiteral(a.memo)})`;
-}
-
-async function syncAiAuditOlapNow() {
-  if (!olapConn) {
-    olapConn = new DuckDBConnection({ name: "duckdb", databasePath: ":memory:" });
-    olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
-    olapSyncAll = true;
-  }
-
-  if (olapSyncAll) {
-    const ids = Array.from(pendingAuditSyncIds);
-    const models = listAiModels();
-    const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
-
-    await olapConn.runSQL(
-      "CREATE OR REPLACE TABLE ai_models (id INTEGER, provider VARCHAR, modelName VARCHAR, grade VARCHAR, inputPricePer1M DOUBLE, outputPricePer1M DOUBLE)"
-    );
-    await olapConn.runSQL(
-      "CREATE OR REPLACE TABLE ai_audits (id INTEGER, serviceName VARCHAR, modelId INTEGER, billingCycle VARCHAR, contractFeeUsd DOUBLE, inputTokensM DOUBLE, outputTokensM DOUBLE, status VARCHAR, memo VARCHAR)"
-    );
-    for (const m of models) {
-      await olapConn.runSQL(
-        `INSERT INTO ai_models VALUES (${Number(m.id)}, ${escapeDuckLiteral(m.provider)}, ${escapeDuckLiteral(m.modelName)}, ${escapeDuckLiteral(m.grade)}, ${Number(m.inputPricePer1M)}, ${Number(m.outputPricePer1M)})`
-      );
-    }
-    for (const a of audits) {
-      await olapConn.runSQL(buildDuckAuditInsertSql(a));
-    }
-    olapSyncAll = false;
-    for (const id of ids) {
-      pendingAuditSyncIds.delete(id);
-    }
-  } else if (pendingAuditSyncIds.size > 0) {
-    const ids = Array.from(pendingAuditSyncIds);
-    await olapConn.runSQL(`DELETE FROM ai_audits WHERE id IN (${ids.join(", ")})`);
-    for (const id of ids) {
-      const row = findRawAiAuditById(id);
-      if (row) {
-        await olapConn.runSQL(buildDuckAuditInsertSql(row));
+function ensureOlapModel() {
+  if (!olapModelPromise) {
+    olapModelPromise = (async () => {
+      try {
+        await olapConn.runSQL("LOAD sqlite;");
+      } catch {
+        await olapConn.runSQL("INSTALL sqlite; LOAD sqlite;");
       }
-    }
-    for (const id of ids) {
-      pendingAuditSyncIds.delete(id);
-    }
+      const escapedPath = aiAuditDbPath.replace(/'/g, "''");
+      await olapConn.runSQL(
+        `ATTACH '${escapedPath}' AS sqlite_db (TYPE SQLITE, READ_ONLY);\n` +
+        "CREATE OR REPLACE VIEW ai_models AS SELECT * FROM sqlite_db.ai_models;\n" +
+        "CREATE OR REPLACE VIEW ai_audits AS SELECT * FROM sqlite_db.ai_audits;"
+      );
+      return olapRuntime.loadModel(AI_AUDIT_MALLOY);
+    })().catch((err) => {
+      olapModelPromise = null;
+      throw err;
+    });
   }
-
-  olapDirty = olapSyncAll || pendingAuditSyncIds.size > 0;
-}
-
-function scheduleAiAuditOlapSync() {
-  if (olapSyncPromise) {
-    return olapSyncPromise;
-  }
-  olapSyncPromise = (async () => {
-    while (olapDirty) {
-      await syncAiAuditOlapNow();
-    }
-  })().finally(() => {
-    olapSyncPromise = null;
-  });
-  return olapSyncPromise;
-}
-
-function invalidateAiAuditOlapCache(changedId) {
-  if (changedId) {
-    pendingAuditSyncIds.add(Number(changedId));
-  } else {
-    olapSyncAll = true;
-  }
-  olapDirty = true;
-  scheduleAiAuditOlapSync().catch((err) => {
-    console.error("Background OLAP sync failed:", err);
-  });
+  return olapModelPromise;
 }
 
 function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
@@ -1204,37 +1035,12 @@ function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
 }
 
 async function runMalloyView(viewName, whereClause) {
-  await scheduleAiAuditOlapSync();
+  const model = await ensureOlapModel();
   const query = whereClause
     ? `run: ai_audits -> { where: ${whereClause} } + ${viewName}`
     : `run: ai_audits -> ${viewName}`;
-  const result = await olapRuntime
-    .loadModel(AI_AUDIT_MALLOY)
-    .loadQuery(query)
-    .run({ rowLimit: 10000 });
+  const result = await model.loadQuery(query).run({ rowLimit: 10000 });
   return result.data.toObject();
-}
-
-async function runAiAuditDashboard(filter) {
-  const whereClause = buildMalloyWhere(filter);
-  const [rows, summaryRows, crossRows] = await Promise.all([
-    runMalloyView("detail_list", whereClause),
-    runMalloyView("summary", whereClause),
-    runMalloyView("cross_summary", whereClause)
-  ]);
-  const summary = summaryRows[0] || {
-    itemCount: 0,
-    totalSubUsd: 0,
-    totalApiUsd: 0,
-    totalSavingsUsd: 0
-  };
-  const crossSummary = rows.length === 0
-    ? []
-    : crossRows.sort((a, b) => {
-        if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
-        return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
-      });
-  return { rows, summary, crossSummary };
 }
 
 async function findAiAuditDetailById(rawId) {
@@ -1246,12 +1052,23 @@ async function findAiAuditDetailById(rawId) {
   return rows[0] || null;
 }
 
-invalidateAiAuditOlapCache();
-
 app.get("/ai-audit", async (req, res, next) => {
   try {
-    const filter = buildAiAuditFilter(req.query);
-    const { rows, summary, crossSummary } = await runAiAuditDashboard(filter);
+    const gradeFilter = trimStr(req.query.grade);
+    const statusFilter = trimStr(req.query.status);
+    const rawQ = trimStr(req.query.q);
+    const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
+    const [rows, summaryRows, crossSummary] = await Promise.all([
+      runMalloyView("detail_list", whereClause),
+      runMalloyView("summary", whereClause),
+      runMalloyView("cross_summary", whereClause)
+    ]);
+    const summary = summaryRows[0] || {
+      itemCount: 0,
+      totalSubUsd: 0,
+      totalApiUsd: 0,
+      totalSavingsUsd: 0
+    };
 
     res.render("ai_audit", {
       data: rows,
@@ -1260,9 +1077,9 @@ app.get("/ai-audit", async (req, res, next) => {
       planCatalog: AI_PLAN_CATALOG,
       grades: ALLOWED_AI_GRADES,
       statuses: ALLOWED_AI_STATUSES,
-      grade: filter.gradeFilter,
-      status: filter.statusFilter,
-      q: filter.rawQ
+      grade: gradeFilter,
+      status: statusFilter,
+      q: rawQ
     });
   } catch (err) {
     next(err);
@@ -1276,20 +1093,12 @@ app.get("/ai-audit/create", (req, res) => {
 app.get("/ai-audit/edit/:id", async (req, res, next) => {
   try {
     const detail = await findAiAuditDetailById(req.params.id);
-    const models = listAiModels();
     if (!detail) {
-      return res.status(404).render("ai_audit_edit", {
-        data: null,
-        id: req.params.id,
-        models,
-        billingCycles: ALLOWED_AI_BILLING_CYCLES,
-        statuses: ALLOWED_AI_STATUSES,
-        error: null
-      });
+      return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
     }
     res.render("ai_audit_edit", {
       data: detail,
-      models,
+      models: listAiModels(),
       billingCycles: ALLOWED_AI_BILLING_CYCLES,
       statuses: ALLOWED_AI_STATUSES,
       error: null
@@ -1323,94 +1132,67 @@ app.get("/ai-audit/:id", async (req, res, next) => {
   }
 });
 
+const AI_AUDIT_DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
+
 app.post("/ai-audit", (req, res) => {
   const parsed = parseAiAuditPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/ai-audit/create", "/ai-audit");
-  }
-  const v = parsed.value;
-  let insertedId = null;
-  try {
-    const result = aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
-      v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
-    );
-    insertedId = Number(result.lastInsertRowid);
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。", "/ai-audit/create", "/ai-audit");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
+        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
+      );
+      return res.redirect("/ai-audit");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = AI_AUDIT_DUP_ERROR;
     }
-    throw err;
   }
-  invalidateAiAuditOlapCache(insertedId);
-  res.redirect("/ai-audit");
+  return renderBadRequest(res, error, "/ai-audit/create", "/ai-audit");
 });
 
 app.post("/ai-audit/update/:id", (req, res) => {
-  const target = findRawAiAuditById(req.params.id);
-  const models = listAiModels();
+  const target = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, req.params.id);
   if (!target) {
-    return res.status(404).render("ai_audit_edit", {
-      data: null,
-      id: req.params.id,
-      models,
-      billingCycles: ALLOWED_AI_BILLING_CYCLES,
-      statuses: ALLOWED_AI_STATUSES,
-      error: null
-    });
+    return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
   }
   const parsed = parseAiAuditPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("ai_audit_edit", {
-      data: { id: target.id, ...req.body },
-      models,
-      billingCycles: ALLOWED_AI_BILLING_CYCLES,
-      statuses: ALLOWED_AI_STATUSES,
-      error: parsed.error
-    });
-  }
-  const v = parsed.value;
-  try {
-    aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
-      v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("ai_audit_edit", {
-        data: { id: target.id, ...req.body },
-        models,
-        billingCycles: ALLOWED_AI_BILLING_CYCLES,
-        statuses: ALLOWED_AI_STATUSES,
-        error: "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。"
-      });
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
+        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
+      );
+      return res.redirect(`/ai-audit/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = AI_AUDIT_DUP_ERROR;
     }
-    throw err;
   }
-  invalidateAiAuditOlapCache(target.id);
-  res.redirect(`/ai-audit/${target.id}`);
+  const editCtx = {
+    models: listAiModels(),
+    billingCycles: ALLOWED_AI_BILLING_CYCLES,
+    statuses: ALLOWED_AI_STATUSES
+  };
+  return res.status(400).render("ai_audit_edit", { data: { id: target.id, ...req.body }, ...editCtx, error });
 });
 
 app.post("/ai-audit/delete/:id", (req, res) => {
-  const target = findRawAiAuditById(req.params.id);
+  const target = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, req.params.id);
   if (!target) {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
   aiAuditDb.prepare(AI_AUDIT_SQL.deleteById).run(target.id);
-  invalidateAiAuditOlapCache(target.id);
   res.redirect("/ai-audit");
 });
 
-const ERROR_LIST_URLS = [
-  ["/classes", "/classes"],
-  ["/backlog", "/backlog"],
-  ["/ai-audit", "/ai-audit"],
-  ["/keiyo2", "/keiyo2"],
-  ["/keiyo", "/keiyo"]
-];
+const ERROR_LIST_PREFIXES = ["/classes", "/backlog", "/ai-audit", "/keiyo2", "/keiyo"];
 
 app.use((err, req, res, next) => {
   console.error(err);
-  const matched = ERROR_LIST_URLS.find(([prefix]) => req.path.startsWith(prefix));
-  const listUrl = matched ? matched[1] : null;
+  const listUrl = ERROR_LIST_PREFIXES.find((prefix) => req.path.startsWith(prefix)) || null;
   res.status(500).render("error", {
     title: "サーバエラー",
     error: "サーバ内部でエラーが発生しました。",
@@ -1424,7 +1206,7 @@ const server = app.listen(PORT, () => console.log(`Example app listening on port
 
 function shutdownOlap() {
   server.close(() => {
-    Promise.resolve(olapConn ? olapConn.close() : null).finally(() => process.exit(0));
+    Promise.resolve(olapConn.close()).finally(() => process.exit(0));
   });
 }
 

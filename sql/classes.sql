@@ -1,5 +1,5 @@
 -- name: createTable
-CREATE TABLE classes (
+CREATE TABLE IF NOT EXISTS classes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   course TEXT NOT NULL,
   day TEXT NOT NULL,
@@ -10,13 +10,6 @@ CREATE TABLE classes (
   memo TEXT NOT NULL DEFAULT '',
   UNIQUE(course, day, period, room)
 );
-
--- name: ensureUniqueIndex
-CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_unique
-ON classes (course, day, period, room);
-
--- name: tableInfo
-PRAGMA table_info(classes);
 
 -- name: list
 SELECT id, course, day, period, room, teacher, credits, memo
