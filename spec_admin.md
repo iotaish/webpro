@@ -41,7 +41,7 @@
   - アプリ 1 での永続化方針を踏まえ、当初から `node:sqlite`（`DatabaseSync`）を用いて `data/backlog.db`（環境変数 `BACKLOG_DB_PATH` でパス変更可）の `backlog` テーブルに永続化する。
 - **AIサブスク・API従量コスト監査（`/ai-audit`）**:
   - OLTP（永続化・CRUD）には `node:sqlite`（`DatabaseSync`）を用いて `data/ai_audit.db`（環境変数 `AI_AUDIT_DB_PATH` でパス変更可）にモデル単価マスタ（`ai_models`）および監査対象データ（`ai_audits`）を永続化する。
-  - OLAP（プロバイダ × モデル階級クロス集計）には常駐インメモリ DuckDB（`:memory:`、ディスク非保存）と Malloy（`malloy/ai_audit.malloy`）を用い、更新時は変更 ID のみをバックグラウンドで差分同期する。
+  - OLAP（一覧・詳細・サマリ・プロバイダ × モデル階級クロス集計）には常駐インメモリ DuckDB（`:memory:`、ディスク非保存）と Malloy（`malloy/ai_audit.malloy`）を用い、更新時は変更 ID のみをバックグラウンドで差分同期する。
 - **既存 DB 非初期化ルール（共通）**:
   - 起動時に `.db` ファイルが**存在しない場合のみ**、テーブルの作成と初期データ（`classes` 7 件、`backlog` 5 件、`ai_audits` 13 件、`ai_models` 28 件）の投入を行う。
   - すでに `.db` ファイルが存在する場合は、レコード件数が 0 件（全件削除済み）であっても再初期化や初期データの再投入を行わず、既存データをそのまま読み込む。
@@ -62,7 +62,7 @@
 
 - **絞り込み状態の非引き継ぎ**: 一覧画面で絞り込み（クエリパラメータ）を指定した状態から詳細・編集・削除を実行し、処理後に一覧へリダイレクトした場合は、初期一覧（絞り込み解除状態 `/<resource>`）が表示される。
 - **新規登録フォームのモデル選択肢（`/ai-audit`）**: `public/ai_audit_add.html` は静的 HTML のため、利用モデル選択肢は初期マスタ（`ai_models` の 28 件）と同期している（編集画面 `views/ai_audit_edit.ejs` は DB の `ai_models` から動的に描画する）。
-- **OLAP クロス集計のメモリ保持（`/ai-audit`）**: 常駐 DuckDB は `:memory:` で動作するため永続化されず、サーバ起動時および登録・更新・削除のたびに SQLite からインメモリへ同期する。
+- **OLAP 参照・集計のメモリ保持（`/ai-audit`）**: 常駐 DuckDB は `:memory:` で動作するため永続化されず、サーバ起動時および登録・更新・削除のたびに SQLite からインメモリへ同期する。
 
 [spec-top]: spec.md
 [spec-user]: spec_user.md
