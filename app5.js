@@ -357,21 +357,10 @@ if (!dbExists) {
     insert.run(item.course, item.day, item.period, item.room, item.teacher, item.credits, item.memo);
   }
 } else {
-  const existingCols = new Set(
-    db.prepare(CLASS_SQL.tableInfo).all().map((col) => col.name)
-  );
-  if (existingCols.size === 0) {
+  const existingCols = db.prepare(CLASS_SQL.tableInfo).all();
+  if (existingCols.length === 0) {
     createClassesTable(db);
   } else {
-    if (!existingCols.has("teacher")) {
-      db.exec(CLASS_SQL.addTeacherColumn);
-    }
-    if (!existingCols.has("credits")) {
-      db.exec(CLASS_SQL.addCreditsColumn);
-    }
-    if (!existingCols.has("memo")) {
-      db.exec(CLASS_SQL.addMemoColumn);
-    }
     try {
       db.exec(CLASS_SQL.ensureUniqueIndex);
     } catch {}
