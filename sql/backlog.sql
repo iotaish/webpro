@@ -14,25 +14,25 @@ CREATE TABLE IF NOT EXISTS backlog (
 -- name: list
 SELECT id, title, type, platform, yearsStacked, estimatedHours, status, memo
 FROM backlog
-WHERE (? = '' OR type = ?)
-  AND (? = '' OR status = ?)
-  AND (? = '' OR LOWER(title) LIKE ? OR LOWER(platform) LIKE ? OR LOWER(memo) LIKE ?)
+WHERE (:type = '' OR type = :type)
+  AND (:status = '' OR status = :status)
+  AND (:keyword = '' OR LOWER(title) LIKE :like OR LOWER(platform) LIKE :like OR LOWER(memo) LIKE :like)
 ORDER BY id ASC;
 
 -- name: findById
 SELECT id, title, type, platform, yearsStacked, estimatedHours, status, memo
 FROM backlog
-WHERE id = ?;
+WHERE id = :id;
 
 -- name: insert
 INSERT INTO backlog (title, type, platform, yearsStacked, estimatedHours, status, memo)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+VALUES (:title, :type, :platform, :yearsStacked, :estimatedHours, :status, :memo);
 
 -- name: update
 UPDATE backlog
-SET title = ?, type = ?, platform = ?, yearsStacked = ?, estimatedHours = ?, status = ?, memo = ?
-WHERE id = ?;
+SET title = :title, type = :type, platform = :platform, yearsStacked = :yearsStacked, estimatedHours = :estimatedHours, status = :status, memo = :memo
+WHERE id = :id;
 
 -- name: deleteById
 DELETE FROM backlog
-WHERE id = ?;
+WHERE id = :id;

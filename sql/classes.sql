@@ -14,24 +14,24 @@ CREATE TABLE IF NOT EXISTS classes (
 -- name: list
 SELECT id, course, day, period, room, teacher, credits, memo
 FROM classes
-WHERE (? = '' OR day = ?)
-  AND (? = '' OR LOWER(course) LIKE ? OR LOWER(room) LIKE ? OR LOWER(teacher) LIKE ? OR LOWER(memo) LIKE ?)
+WHERE (:day = '' OR day = :day)
+  AND (:keyword = '' OR LOWER(course) LIKE :like OR LOWER(room) LIKE :like OR LOWER(teacher) LIKE :like OR LOWER(memo) LIKE :like)
 ORDER BY id ASC;
 
 -- name: findById
 SELECT id, course, day, period, room, teacher, credits, memo
 FROM classes
-WHERE id = ?;
+WHERE id = :id;
 
 -- name: insert
 INSERT INTO classes (course, day, period, room, teacher, credits, memo)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+VALUES (:course, :day, :period, :room, :teacher, :credits, :memo);
 
 -- name: update
 UPDATE classes
-SET course = ?, day = ?, period = ?, room = ?, teacher = ?, credits = ?, memo = ?
-WHERE id = ?;
+SET course = :course, day = :day, period = :period, room = :room, teacher = :teacher, credits = :credits, memo = :memo
+WHERE id = :id;
 
 -- name: deleteById
 DELETE FROM classes
-WHERE id = ?;
+WHERE id = :id;

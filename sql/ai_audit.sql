@@ -24,11 +24,11 @@ CREATE TABLE IF NOT EXISTS ai_audits (
 
 -- name: insertModel
 INSERT INTO ai_models (provider, modelName, grade, inputPricePer1M, outputPricePer1M)
-VALUES (?, ?, ?, ?, ?);
+VALUES (:provider, :modelName, :grade, :inputPricePer1M, :outputPricePer1M);
 
 -- name: insertAudit
 INSERT INTO ai_audits (serviceName, modelId, billingCycle, contractFeeUsd, inputTokensM, outputTokensM, status, memo)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (:serviceName, :modelId, :billingCycle, :contractFeeUsd, :inputTokensM, :outputTokensM, :status, :memo);
 
 -- name: listModels
 SELECT id, provider, modelName, grade, inputPricePer1M, outputPricePer1M
@@ -38,7 +38,7 @@ ORDER BY id ASC;
 -- name: findModelId
 SELECT id
 FROM ai_models
-WHERE id = ?;
+WHERE id = :id;
 
 -- name: findRawById
 SELECT
@@ -52,13 +52,13 @@ SELECT
   status,
   memo
 FROM ai_audits
-WHERE id = ?;
+WHERE id = :id;
 
 -- name: update
 UPDATE ai_audits
-SET serviceName = ?, modelId = ?, billingCycle = ?, contractFeeUsd = ?, inputTokensM = ?, outputTokensM = ?, status = ?, memo = ?
-WHERE id = ?;
+SET serviceName = :serviceName, modelId = :modelId, billingCycle = :billingCycle, contractFeeUsd = :contractFeeUsd, inputTokensM = :inputTokensM, outputTokensM = :outputTokensM, status = :status, memo = :memo
+WHERE id = :id;
 
 -- name: deleteById
 DELETE FROM ai_audits
-WHERE id = ?;
+WHERE id = :id;
