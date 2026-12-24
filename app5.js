@@ -263,9 +263,31 @@ function loadSqlQueries(filename) {
   return queries;
 }
 
+function trimStr(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function parseOptionalNumber(raw, fallback) {
+  if (raw === undefined || raw === null) {
+    return fallback;
+  }
+  if (typeof raw === "boolean") {
+    return NaN;
+  }
+  if (typeof raw === "string" && raw.trim() === "") {
+    return fallback;
+  }
+  return Number(raw);
+}
+
 function parsePositiveIntId(raw) {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function findRowById(database, sql, rawId) {
+  const id = parsePositiveIntId(rawId);
+  return id ? database.prepare(sql).get(id) || null : null;
 }
 
 function renderBadRequest(res, error, backUrl, listUrl) {
@@ -346,42 +368,24 @@ const INITIAL_CLASSES = [
 
 const CLASS_SQL = loadSqlQueries("classes.sql");
 
-function createClassesTable(database) {
-  database.exec(CLASS_SQL.createTable);
-}
-
+db.exec(CLASS_SQL.createTable);
 if (!dbExists) {
-  createClassesTable(db);
   const insert = db.prepare(CLASS_SQL.insert);
   for (const item of INITIAL_CLASSES) {
     insert.run(item.course, item.day, item.period, item.room, item.teacher, item.credits, item.memo);
-  }
-} else {
-  const existingCols = db.prepare(CLASS_SQL.tableInfo).all();
-  if (existingCols.length === 0) {
-    createClassesTable(db);
-  } else {
-    try {
-      db.exec(CLASS_SQL.ensureUniqueIndex);
-    } catch {}
   }
 }
 
 const ALLOWED_CLASS_DAYS = ["月", "火", "水", "木", "金", "土"];
 
-function findClassById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  return id ? db.prepare(CLASS_SQL.findById).get(id) : null;
-}
-
 function parseClassPayload(body) {
   const data = body || {};
-  const course = typeof data.course === "string" ? data.course.trim() : "";
-  const day = typeof data.day === "string" ? data.day.trim() : "";
-  const period = typeof data.period === "string" ? data.period.trim() : "";
-  const room = typeof data.room === "string" ? data.room.trim() : "";
-  const teacher = typeof data.teacher === "string" ? data.teacher.trim() : "";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
+  const course = trimStr(data.course);
+  const day = trimStr(data.day);
+  const period = trimStr(data.period);
+  const room = trimStr(data.room);
+  const teacher = trimStr(data.teacher);
+  const memo = trimStr(data.memo);
   const creditsRaw = data.credits === undefined || data.credits === "" ? 2 : Number(data.credits);
 
   if (!course || !day || !period || !room) {
@@ -408,8 +412,8 @@ function parseClassPayload(body) {
 }
 
 app.get("/classes", (req, res) => {
-  const dayFilter = typeof req.query.day === "string" ? req.query.day.trim() : "";
-  const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const dayFilter = trimStr(req.query.day);
+  const rawQ = trimStr(req.query.q);
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
@@ -422,7 +426,7 @@ app.get("/classes", (req, res) => {
     data: rows,
     days: ALLOWED_CLASS_DAYS,
     day: dayFilter,
-    q: typeof req.query.q === "string" ? req.query.q.trim() : ""
+    q: rawQ
   });
 });
 
@@ -431,7 +435,7 @@ app.get("/classes/create", (req, res) => {
 });
 
 app.get("/classes/edit/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
   }
@@ -439,7 +443,7 @@ app.get("/classes/edit/:id", (req, res) => {
 });
 
 app.get("/classes/delete/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
@@ -447,11 +451,11 @@ app.get("/classes/delete/:id", (req, res) => {
 });
 
 app.get("/classes/:id", (req, res) => {
-  const detail = findClassById(req.params.id);
+  const detail = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("classes_detail", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS });
+    return res.status(404).render("classes_detail", { data: null, id: req.params.id });
   }
-  res.render("classes_detail", { data: detail, days: ALLOWED_CLASS_DAYS });
+  res.render("classes_detail", { data: detail });
 });
 
 app.post("/classes", (req, res) => {
@@ -474,7 +478,7 @@ app.post("/classes", (req, res) => {
 });
 
 app.post("/classes/update/:id", (req, res) => {
-  const target = findClassById(req.params.id);
+  const target = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id, days: ALLOWED_CLASS_DAYS, error: null });
   }
@@ -505,7 +509,7 @@ app.post("/classes/update/:id", (req, res) => {
 });
 
 app.post("/classes/delete/:id", (req, res) => {
-  const target = findClassById(req.params.id);
+  const target = findRowById(db, CLASS_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
@@ -514,11 +518,6 @@ app.post("/classes/delete/:id", (req, res) => {
 });
 
 const { db: backlogDb, exists: backlogDbExists } = openSqliteDb("BACKLOG_DB_PATH", "backlog.db");
-
-function findBacklogById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  return id ? backlogDb.prepare(BACKLOG_SQL.findById).get(id) : null;
-}
 
 const INITIAL_BACKLOG = [
   {
@@ -570,12 +569,8 @@ const INITIAL_BACKLOG = [
 
 const BACKLOG_SQL = loadSqlQueries("backlog.sql");
 
-function createBacklogTable(database) {
-  database.exec(BACKLOG_SQL.createTable);
-}
-
+backlogDb.exec(BACKLOG_SQL.createTable);
 if (!backlogDbExists) {
-  createBacklogTable(backlogDb);
   const insertBacklog = backlogDb.prepare(BACKLOG_SQL.insert);
   for (const item of INITIAL_BACKLOG) {
     insertBacklog.run(
@@ -588,39 +583,20 @@ if (!backlogDbExists) {
       item.memo
     );
   }
-} else {
-  const existingCols = backlogDb.prepare(BACKLOG_SQL.tableInfo).all();
-  if (existingCols.length === 0) {
-    createBacklogTable(backlogDb);
-  } else {
-    try {
-      backlogDb.exec(BACKLOG_SQL.ensureUniqueIndex);
-    } catch {}
-  }
 }
 
 const ALLOWED_BACKLOG_TYPES = ["ゲーム", "書籍"];
 const ALLOWED_BACKLOG_STATUSES = ["未着手", "進行中", "完了", "断念"];
 
-function parseOptionalInt(raw, fallback) {
-  if (raw === undefined || raw === null || raw === "") {
-    return fallback;
-  }
-  if (typeof raw === "boolean") {
-    return NaN;
-  }
-  return Number(raw);
-}
-
 function parseBacklogPayload(body) {
   const data = body || {};
-  const title = typeof data.title === "string" ? data.title.trim() : "";
-  const type = typeof data.type === "string" ? data.type.trim() : "";
-  const platform = typeof data.platform === "string" ? data.platform.trim() : "";
-  const status = typeof data.status === "string" && data.status.trim() ? data.status.trim() : "未着手";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
-  const yearsStacked = parseOptionalInt(data.yearsStacked, 0);
-  const estimatedHours = parseOptionalInt(data.estimatedHours, 10);
+  const title = trimStr(data.title);
+  const type = trimStr(data.type);
+  const platform = trimStr(data.platform);
+  const status = trimStr(data.status) || "未着手";
+  const memo = trimStr(data.memo);
+  const yearsStacked = parseOptionalNumber(data.yearsStacked, 0);
+  const estimatedHours = parseOptionalNumber(data.estimatedHours, 10);
 
   if (!title || !type || !platform) {
     return { error: "タイトル・種別・媒体/プラットフォームは必須です。" };
@@ -652,9 +628,9 @@ function parseBacklogPayload(body) {
 }
 
 app.get("/backlog", (req, res) => {
-  const typeFilter = typeof req.query.type === "string" ? req.query.type.trim() : "";
-  const statusFilter = typeof req.query.status === "string" ? req.query.status.trim() : "";
-  const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const typeFilter = trimStr(req.query.type);
+  const statusFilter = trimStr(req.query.status);
+  const rawQ = trimStr(req.query.q);
   const keyword = rawQ.toLowerCase();
   const likePattern = `%${keyword}%`;
 
@@ -670,7 +646,7 @@ app.get("/backlog", (req, res) => {
     statuses: ALLOWED_BACKLOG_STATUSES,
     type: typeFilter,
     status: statusFilter,
-    q: typeof req.query.q === "string" ? req.query.q.trim() : ""
+    q: rawQ
   });
 });
 
@@ -679,7 +655,7 @@ app.get("/backlog/create", (req, res) => {
 });
 
 app.get("/backlog/edit/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("backlog_edit", {
       data: null,
@@ -698,7 +674,7 @@ app.get("/backlog/edit/:id", (req, res) => {
 });
 
 app.get("/backlog/delete/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
     return res.status(404).render("backlog_delete", { data: null, id: req.params.id });
   }
@@ -706,20 +682,11 @@ app.get("/backlog/delete/:id", (req, res) => {
 });
 
 app.get("/backlog/:id", (req, res) => {
-  const detail = findBacklogById(req.params.id);
+  const detail = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!detail) {
-    return res.status(404).render("backlog_detail", {
-      data: null,
-      id: req.params.id,
-      types: ALLOWED_BACKLOG_TYPES,
-      statuses: ALLOWED_BACKLOG_STATUSES
-    });
+    return res.status(404).render("backlog_detail", { data: null, id: req.params.id });
   }
-  res.render("backlog_detail", {
-    data: detail,
-    types: ALLOWED_BACKLOG_TYPES,
-    statuses: ALLOWED_BACKLOG_STATUSES
-  });
+  res.render("backlog_detail", { data: detail });
 });
 
 app.post("/backlog", (req, res) => {
@@ -742,7 +709,7 @@ app.post("/backlog", (req, res) => {
 });
 
 app.post("/backlog/update/:id", (req, res) => {
-  const target = findBacklogById(req.params.id);
+  const target = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("backlog_edit", {
       data: null,
@@ -781,7 +748,7 @@ app.post("/backlog/update/:id", (req, res) => {
 });
 
 app.post("/backlog/delete/:id", (req, res) => {
-  const target = findBacklogById(req.params.id);
+  const target = findRowById(backlogDb, BACKLOG_SQL.findById, req.params.id);
   if (!target) {
     return res.status(404).render("backlog_delete", { data: null, id: req.params.id });
   }
@@ -971,12 +938,8 @@ const AI_PLAN_CATALOG = [
 
 const AI_AUDIT_SQL = loadSqlQueries("ai_audit.sql");
 
-function createAiAuditTables(database) {
-  database.exec(AI_AUDIT_SQL.createTables);
-}
-
+aiAuditDb.exec(AI_AUDIT_SQL.createTables);
 if (!aiAuditDbExists) {
-  createAiAuditTables(aiAuditDb);
   const insertModel = aiAuditDb.prepare(AI_AUDIT_SQL.insertModel);
   for (const model of INITIAL_AI_MODELS) {
     insertModel.run(model.provider, model.modelName, model.grade, model.inputPricePer1M, model.outputPricePer1M);
@@ -994,65 +957,26 @@ if (!aiAuditDbExists) {
       item.memo
     );
   }
-} else {
-  const existingModels = aiAuditDb.prepare(AI_AUDIT_SQL.modelsTableInfo).all();
-  const existingAudits = aiAuditDb.prepare(AI_AUDIT_SQL.auditsTableInfo).all();
-  if (existingModels.length === 0 || existingAudits.length === 0) {
-    createAiAuditTables(aiAuditDb);
-  } else {
-    try {
-      aiAuditDb.exec(AI_AUDIT_SQL.ensureUniqueIndex);
-    } catch {}
-  }
 }
 
 const ALLOWED_AI_GRADES = ["Frontier", "Standard", "Mini"];
 const ALLOWED_AI_BILLING_CYCLES = ["月額", "年額", "従量のみ"];
 const ALLOWED_AI_STATUSES = ["継続中", "要見直し", "解約候補"];
 
-function parseOptionalNumber(raw, fallback) {
-  if (raw === undefined || raw === null) {
-    return fallback;
-  }
-  if (typeof raw === "boolean") {
-    return NaN;
-  }
-  if (typeof raw === "string" && raw.trim() === "") {
-    return fallback;
-  }
-  return Number(raw);
-}
-
 function listAiModels() {
   return aiAuditDb.prepare(AI_AUDIT_SQL.listModels).all();
 }
 
-function findRawAiAuditById(rawId) {
-  const id = parsePositiveIntId(rawId);
-  if (!id) {
-    return null;
-  }
-  return aiAuditDb.prepare(AI_AUDIT_SQL.findRawById).get(id) || null;
-}
-
-function buildAiAuditFilter(query) {
-  return {
-    gradeFilter: typeof query.grade === "string" ? query.grade.trim() : "",
-    statusFilter: typeof query.status === "string" ? query.status.trim() : "",
-    rawQ: typeof query.q === "string" ? query.q.trim() : ""
-  };
-}
-
 function parseAiAuditPayload(body) {
   const data = body || {};
-  const serviceName = typeof data.serviceName === "string" ? data.serviceName.trim() : "";
+  const serviceName = trimStr(data.serviceName);
   const modelId = parsePositiveIntId(data.modelId);
-  const billingCycle = typeof data.billingCycle === "string" ? data.billingCycle.trim() : "";
+  const billingCycle = trimStr(data.billingCycle);
   const contractFeeUsd = parseOptionalNumber(data.contractFeeUsd, 0);
   const inputTokensM = parseOptionalNumber(data.inputTokensM, 0);
   const outputTokensM = parseOptionalNumber(data.outputTokensM, 0);
-  const status = typeof data.status === "string" && data.status.trim() ? data.status.trim() : "継続中";
-  const memo = typeof data.memo === "string" ? data.memo.trim() : "";
+  const status = trimStr(data.status) || "継続中";
+  const memo = trimStr(data.memo);
 
   if (!serviceName || !modelId || !billingCycle) {
     return { error: "サービス・プラン名・利用モデル・契約周期は必須です。" };
@@ -1147,7 +1071,7 @@ async function syncAiAuditOlapNow() {
     const ids = Array.from(pendingAuditSyncIds);
     await olapConn.runSQL(`DELETE FROM ai_audits WHERE id IN (${ids.join(", ")})`);
     for (const id of ids) {
-      const row = findRawAiAuditById(id);
+      const row = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, id);
       if (row) {
         await olapConn.runSQL(buildDuckAuditInsertSql(row));
       }
@@ -1215,28 +1139,6 @@ async function runMalloyView(viewName, whereClause) {
   return result.data.toObject();
 }
 
-async function runAiAuditDashboard(filter) {
-  const whereClause = buildMalloyWhere(filter);
-  const [rows, summaryRows, crossRows] = await Promise.all([
-    runMalloyView("detail_list", whereClause),
-    runMalloyView("summary", whereClause),
-    runMalloyView("cross_summary", whereClause)
-  ]);
-  const summary = summaryRows[0] || {
-    itemCount: 0,
-    totalSubUsd: 0,
-    totalApiUsd: 0,
-    totalSavingsUsd: 0
-  };
-  const crossSummary = rows.length === 0
-    ? []
-    : crossRows.sort((a, b) => {
-        if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
-        return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
-      });
-  return { rows, summary, crossSummary };
-}
-
 async function findAiAuditDetailById(rawId) {
   const id = parsePositiveIntId(rawId);
   if (!id) {
@@ -1250,8 +1152,27 @@ invalidateAiAuditOlapCache();
 
 app.get("/ai-audit", async (req, res, next) => {
   try {
-    const filter = buildAiAuditFilter(req.query);
-    const { rows, summary, crossSummary } = await runAiAuditDashboard(filter);
+    const gradeFilter = trimStr(req.query.grade);
+    const statusFilter = trimStr(req.query.status);
+    const rawQ = trimStr(req.query.q);
+    const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
+    const [rows, summaryRows, crossRows] = await Promise.all([
+      runMalloyView("detail_list", whereClause),
+      runMalloyView("summary", whereClause),
+      runMalloyView("cross_summary", whereClause)
+    ]);
+    const summary = summaryRows[0] || {
+      itemCount: 0,
+      totalSubUsd: 0,
+      totalApiUsd: 0,
+      totalSavingsUsd: 0
+    };
+    const crossSummary = rows.length === 0
+      ? []
+      : crossRows.sort((a, b) => {
+          if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
+          return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
+        });
 
     res.render("ai_audit", {
       data: rows,
@@ -1260,9 +1181,9 @@ app.get("/ai-audit", async (req, res, next) => {
       planCatalog: AI_PLAN_CATALOG,
       grades: ALLOWED_AI_GRADES,
       statuses: ALLOWED_AI_STATUSES,
-      grade: filter.gradeFilter,
-      status: filter.statusFilter,
-      q: filter.rawQ
+      grade: gradeFilter,
+      status: statusFilter,
+      q: rawQ
     });
   } catch (err) {
     next(err);
@@ -1346,7 +1267,7 @@ app.post("/ai-audit", (req, res) => {
 });
 
 app.post("/ai-audit/update/:id", (req, res) => {
-  const target = findRawAiAuditById(req.params.id);
+  const target = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, req.params.id);
   const models = listAiModels();
   if (!target) {
     return res.status(404).render("ai_audit_edit", {
@@ -1390,7 +1311,7 @@ app.post("/ai-audit/update/:id", (req, res) => {
 });
 
 app.post("/ai-audit/delete/:id", (req, res) => {
-  const target = findRawAiAuditById(req.params.id);
+  const target = findRowById(aiAuditDb, AI_AUDIT_SQL.findRawById, req.params.id);
   if (!target) {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
@@ -1399,18 +1320,11 @@ app.post("/ai-audit/delete/:id", (req, res) => {
   res.redirect("/ai-audit");
 });
 
-const ERROR_LIST_URLS = [
-  ["/classes", "/classes"],
-  ["/backlog", "/backlog"],
-  ["/ai-audit", "/ai-audit"],
-  ["/keiyo2", "/keiyo2"],
-  ["/keiyo", "/keiyo"]
-];
+const ERROR_LIST_PREFIXES = ["/classes", "/backlog", "/ai-audit", "/keiyo2", "/keiyo"];
 
 app.use((err, req, res, next) => {
   console.error(err);
-  const matched = ERROR_LIST_URLS.find(([prefix]) => req.path.startsWith(prefix));
-  const listUrl = matched ? matched[1] : null;
+  const listUrl = ERROR_LIST_PREFIXES.find((prefix) => req.path.startsWith(prefix)) || null;
   res.status(500).render("error", {
     title: "サーバエラー",
     error: "サーバ内部でエラーが発生しました。",
