@@ -351,7 +351,7 @@ const INITIAL_CLASSES = [
     day: "金",
     period: "3-4限",
     room: "7104",
-    teacher: "須田 博之",
+    teacher: "須田 宇宙",
     credits: 2,
     memo: "11:00-13:00 / ７１０４演習室　新習志野（情工）"
   },
