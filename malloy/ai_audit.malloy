@@ -1,5 +1,11 @@
 source: ai_models is duckdb.table('ai_models') extend {
   primary_key: id
+  dimension:
+    gradeOrder is
+      pick 1 when grade = 'Frontier'
+      pick 2 when grade = 'Standard'
+      pick 3 when grade = 'Mini'
+      else 99
 }
 
 source: ai_audits is duckdb.table('ai_audits') extend {
@@ -49,9 +55,9 @@ source: ai_audits is duckdb.table('ai_audits') extend {
   }
 
   view: cross_summary is {
-    group_by: ai_models.provider, ai_models.grade
+    group_by: ai_models.provider, ai_models.grade, ai_models.gradeOrder
     aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
-    order_by: provider asc, grade asc
+    order_by: provider asc, gradeOrder asc
     limit: 10000
   }
 }

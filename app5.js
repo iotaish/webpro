@@ -386,7 +386,7 @@ function parseClassPayload(body) {
   const room = trimStr(data.room);
   const teacher = trimStr(data.teacher);
   const memo = trimStr(data.memo);
-  const creditsRaw = data.credits === undefined || data.credits === "" ? 2 : Number(data.credits);
+  const creditsRaw = parseOptionalNumber(data.credits, 2);
 
   if (!course || !day || !period || !room) {
     return { error: "科目名・曜日・時限・教室は必須です。" };
@@ -986,10 +986,10 @@ function parseAiAuditPayload(body) {
 }
 
 const AI_AUDIT_MALLOY = fs.readFileSync(path.join(__dirname, "malloy", "ai_audit.malloy"), "utf8");
-const AI_GRADE_ORDER = { Frontier: 1, Standard: 2, Mini: 3 };
 
 const olapConn = new DuckDBConnection({ name: "duckdb", databasePath: ":memory:" });
 const olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
+let olapModel = null;
 let olapDirty = true;
 
 const AI_AUDIT_OLAP_SQL = loadSqlQueries("ai_audit_olap.sql");
@@ -1003,23 +1003,30 @@ function escapeMalloyLiteral(value) {
 }
 
 async function insertDuckRows(table, rows, columns) {
-  for (const row of rows) {
-    const values = columns.map((col) => (typeof row[col] === "number" ? Number(row[col]) : escapeDuckLiteral(row[col])));
-    await olapConn.runSQL(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${values.join(", ")})`);
+  if (rows.length === 0) {
+    return;
   }
+  const valueLists = rows.map((row) => {
+    const values = columns.map((col) => (typeof row[col] === "number" ? Number(row[col]) : escapeDuckLiteral(row[col])));
+    return `(${values.join(", ")})`;
+  });
+  await olapConn.runSQL(`INSERT INTO ${table} (${columns.join(", ")}) VALUES ${valueLists.join(", ")}`);
 }
 
 async function syncAiAuditOlapIfDirty() {
-  if (!olapDirty) {
-    return;
-  }
-  const models = listAiModels();
-  const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
+  if (olapDirty) {
+    const models = listAiModels();
+    const audits = aiAuditDb.prepare(AI_AUDIT_SQL.listRawAudits).all();
 
-  await olapConn.runSQL(AI_AUDIT_OLAP_SQL.resetTables);
-  await insertDuckRows("ai_models", models, ["id", "provider", "modelName", "grade", "inputPricePer1M", "outputPricePer1M"]);
-  await insertDuckRows("ai_audits", audits, ["id", "serviceName", "modelId", "billingCycle", "contractFeeUsd", "inputTokensM", "outputTokensM", "status", "memo"]);
-  olapDirty = false;
+    await olapConn.runSQL(AI_AUDIT_OLAP_SQL.resetTables);
+    await insertDuckRows("ai_models", models, ["id", "provider", "modelName", "grade", "inputPricePer1M", "outputPricePer1M"]);
+    await insertDuckRows("ai_audits", audits, ["id", "serviceName", "modelId", "billingCycle", "contractFeeUsd", "inputTokensM", "outputTokensM", "status", "memo"]);
+    olapModel = null;
+    olapDirty = false;
+  }
+  if (!olapModel) {
+    olapModel = olapRuntime.loadModel(AI_AUDIT_MALLOY);
+  }
 }
 
 function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
@@ -1043,10 +1050,7 @@ async function runMalloyView(viewName, whereClause) {
   const query = whereClause
     ? `run: ai_audits -> { where: ${whereClause} } + ${viewName}`
     : `run: ai_audits -> ${viewName}`;
-  const result = await olapRuntime
-    .loadModel(AI_AUDIT_MALLOY)
-    .loadQuery(query)
-    .run({ rowLimit: 10000 });
+  const result = await olapModel.loadQuery(query).run({ rowLimit: 10000 });
   return result.data.toObject();
 }
 
@@ -1067,7 +1071,7 @@ app.get("/ai-audit", async (req, res, next) => {
     const rawQ = trimStr(req.query.q);
     const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
     await syncAiAuditOlapIfDirty();
-    const [rows, summaryRows, crossRows] = await Promise.all([
+    const [rows, summaryRows, crossSummary] = await Promise.all([
       runMalloyView("detail_list", whereClause),
       runMalloyView("summary", whereClause),
       runMalloyView("cross_summary", whereClause)
@@ -1078,12 +1082,6 @@ app.get("/ai-audit", async (req, res, next) => {
       totalApiUsd: 0,
       totalSavingsUsd: 0
     };
-    const crossSummary = rows.length === 0
-      ? []
-      : crossRows.sort((a, b) => {
-          if (a.provider !== b.provider) return String(a.provider).localeCompare(String(b.provider));
-          return (AI_GRADE_ORDER[a.grade] || 99) - (AI_GRADE_ORDER[b.grade] || 99);
-        });
 
     res.render("ai_audit", {
       data: rows,
