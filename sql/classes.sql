@@ -18,15 +18,6 @@ ON classes (course, day, period, room);
 -- name: tableInfo
 PRAGMA table_info(classes);
 
--- name: addTeacherColumn
-ALTER TABLE classes ADD COLUMN teacher TEXT NOT NULL DEFAULT '';
-
--- name: addCreditsColumn
-ALTER TABLE classes ADD COLUMN credits INTEGER NOT NULL DEFAULT 2;
-
--- name: addMemoColumn
-ALTER TABLE classes ADD COLUMN memo TEXT NOT NULL DEFAULT '';
-
 -- name: list
 SELECT id, course, day, period, room, teacher, credits, memo
 FROM classes

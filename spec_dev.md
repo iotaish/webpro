@@ -5,7 +5,7 @@
 - **仕様書全体**: [仕様書トップ（目次・対象アプリ一覧）][spec-top]
 - **関連文書**: [第1部：利用者向け仕様][spec-user] / [第2部：管理者向け仕様][spec-admin]
 
-## 3.1. リポジトリ全体構成
+## 1. リポジトリ全体構成
 
 ```text
 .
@@ -32,16 +32,16 @@
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
 
-## 3.2. システム1：授業・時間割管理（`/classes`）
+## 2. システム1：授業・時間割管理（`/classes`）
 
-### 3.2.1. 関連ファイル
+### 2.1. 関連ファイル
 
 - サーバ: `app5.js`（`/classes` 系ルート）
 - SQL: `sql/classes.sql`
 - テンプレート: `views/classes.ejs`, `views/classes_detail.ejs`, `views/classes_edit.ejs`, `views/classes_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/classes_add.html`
 
-### 3.2.2. データモデル（`ClassItem` / `classes` テーブル）
+### 2.2. データモデル（`ClassItem` / `classes` テーブル）
 
 | フィールド | 型（SQLite 型） | 説明 |
 | --- | --- | --- |
@@ -56,7 +56,7 @@
 
 - **一意制約**: `(course, day, period, room)` に複合 `UNIQUE` 制約を設定しており、同一科目名・曜日・時限・教室の重複登録は HTTP `400` エラーとなる。
 
-### 3.2.3. ルート仕様
+### 2.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
 | --- | --- | --- | --- |
@@ -69,21 +69,13 @@
 | `GET /classes/delete/:id` | 授業削除確認画面 | パス `id` | HTML（`views/classes_delete.ejs` / 不在時 `404`） |
 | `POST /classes/delete/:id` | 授業削除実行 | パス `id` | 成功時 `/classes` へリダイレクト / 不在時 `404` |
 
-### 3.2.4. リソースごとの機能詳細・ページ構造
+### 2.4. リソースごとの画面構成・検索仕様
 
-- **一覧・絞り込み（`GET /classes`）**:
-  - **画面構造**: 上部にサマリバー（表示件数・合計単位数）、「＋ 新しい授業を追加する」ボタン、絞り込みフォーム（曜日セレクト `day`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。
-  - **検索仕様**: 曜日の一致判定および `LOWER(course / room / teacher / memo) LIKE ?` による大文字小文字を区別しない部分一致を行い、`id` 昇順で取得する。
-- **新規追加（`GET /classes/create`, `POST /classes`）**:
-  - `GET /classes/create` は `public/classes_add.html` へリダイレクトし、初期値（曜日 `金`、単位数 `2`）付きフォームを表示する。「登録」ボタン送信後はサーバ側バリデーションと複合 `UNIQUE` 制約検証を行い、成功時は `/classes` へリダイレクトして登録済みデータを含む最新一覧を表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
-- **詳細表示（`GET /classes/:id`）**:
-  - 一覧の科目名リンクまたは「詳細」ボタンから遷移し、ID を含む全 8 項目を表形式で表示する。下部に「編集」「削除」「授業一覧に戻る」を配置する。正の整数以外または未登録 ID の場合は `404` 画面を表示する。
-- **編集・更新（`GET /classes/edit/:id`, `POST /classes/update/:id`）**:
-  - 一覧または詳細の「編集」ボタンから遷移し、既存値を初期入力したフォームを表示する。「変更を保存」ボタン送信後、成功時は `/classes/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
-- **削除確認・実行（`GET /classes/delete/:id`, `POST /classes/delete/:id`）**:
-  - 一覧または詳細の「削除」ボタンから遷移し、対象授業の ID・科目名・曜日・時限・教室を確認表示する。「削除する」ボタン送信後に DB から削除し、`/classes` へリダイレクトして削除後の最新一覧を表示する（「キャンセル」で `/classes/:id` へ戻る）。
+- **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE ?` の部分一致で絞り込み、`id` 昇順で取得する。
+- **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する。
+- **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を表形式で表示し、編集画面は既存値を初期入力する。削除確認画面では対象授業の ID・科目名・曜日・時限・教室を確認表示する。
 
-### 3.2.5. 画面遷移図
+### 2.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -132,16 +124,16 @@ flowchart LR
 
 ※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
 
-## 3.3. システム2：積みゲー・積読リスト（`/backlog`）
+## 3. システム2：積みゲー・積読リスト（`/backlog`）
 
-### 3.3.1. 関連ファイル
+### 3.1. 関連ファイル
 
 - サーバ: `app5.js`（`/backlog` 系ルート）
 - SQL: `sql/backlog.sql`
 - テンプレート: `views/backlog.ejs`, `views/backlog_detail.ejs`, `views/backlog_edit.ejs`, `views/backlog_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/backlog_add.html`
 
-### 3.3.2. データモデル（`BacklogItem` / `backlog` テーブル）
+### 3.2. データモデル（`BacklogItem` / `backlog` テーブル）
 
 | フィールド | 型（SQLite 型） | 説明 |
 | --- | --- | --- |
@@ -156,7 +148,7 @@ flowchart LR
 
 - **一意制約**: `(title, type, platform)` に複合 `UNIQUE` 制約を設定しており、同一タイトル・種別・媒体の重複登録は HTTP `400` エラーとなる。
 
-### 3.3.3. ルート仕様
+### 3.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
 | --- | --- | --- | --- |
@@ -169,21 +161,13 @@ flowchart LR
 | `GET /backlog/delete/:id` | アイテム削除確認画面 | パス `id` | HTML（`views/backlog_delete.ejs` / 不在時 `404`） |
 | `POST /backlog/delete/:id` | アイテム削除実行 | パス `id` | 成功時 `/backlog` へリダイレクト / 不在時 `404` |
 
-### 3.3.4. リソースごとの機能詳細・ページ構造
+### 3.4. リソースごとの画面構成・集計仕様
 
-- **一覧・絞り込み（`GET /backlog`）**:
-  - **画面構造**: 上部にサマリバー（表示件数・未消化の想定時間合計）、「＋ 新しいアイテムを追加する」ボタン、絞り込みフォーム（種別セレクト `type`・ステータスセレクト `status`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。
-  - **集計・検索仕様**: サマリの「未消化の想定時間」はステータスが `未着手` または `進行中` のレコードのみを合算する。検索時は種別・ステータスの一致判定に加え、`LOWER(title / platform / memo) LIKE ?` で部分一致検索し、`id` 昇順で取得する。
-- **新規追加（`GET /backlog/create`, `POST /backlog`）**:
-  - `GET /backlog/create` は `public/backlog_add.html` へリダイレクトし、初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）付きフォームを表示する。「登録」ボタン送信後はサーバ側バリデーションと複合 `UNIQUE` 制約検証を行い、成功時は `/backlog` へリダイレクトして最新一覧とサマリを表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
-- **詳細表示（`GET /backlog/:id`）**:
-  - 一覧のタイトルリンクまたは「詳細」ボタンから遷移し、ID を含む全 8 項目を表形式で表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
-- **編集・更新（`GET /backlog/edit/:id`, `POST /backlog/update/:id`）**:
-  - 一覧または詳細の「編集」ボタンから遷移し、既存値を初期入力したフォームを表示する。「変更を保存」ボタン送信後、成功時は `/backlog/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
-- **削除確認・実行（`GET /backlog/delete/:id`, `POST /backlog/delete/:id`）**:
-  - 一覧または詳細の「削除」ボタンから遷移し、対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。「削除する」ボタン送信後に DB から削除し、`/backlog` へリダイレクトして削除後の最新一覧を表示する（「キャンセル」で `/backlog/:id` へ戻る）。
+- **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE ?` の部分一致で、`id` 昇順で取得する。
+- **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する。
+- **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を表形式で表示し、編集画面は既存値を初期入力する。削除確認画面では対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。
 
-### 3.3.5. 画面遷移図
+### 3.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -232,9 +216,9 @@ flowchart LR
 
 ※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
 
-## 3.4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
+## 4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
 
-### 3.4.1. 関連ファイル
+### 4.1. 関連ファイル
 
 - サーバ: `app5.js`（`/ai-audit` 系ルート）
 - SQL: `sql/ai_audit.sql`
@@ -242,15 +226,15 @@ flowchart LR
 - テンプレート: `views/ai_audit.ejs`, `views/ai_audit_detail.ejs`, `views/ai_audit_edit.ejs`, `views/ai_audit_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/ai_audit_add.html`
 
-### 3.4.2. データモデル（`ai_models` マスタ / `ai_audits` テーブル）
+### 4.2. データモデル（`ai_models` マスタ / `ai_audits` テーブル）
 
 1. **`ai_models` テーブル（モデル単価マスタ）**:
 
    | フィールド | 型（SQLite 型） | 説明 |
    | --- | --- | --- |
    | `id` | `number`（`INTEGER PRIMARY KEY AUTOINCREMENT`） | モデル ID（主キー） |
-   | `provider` | `string`（`TEXT NOT NULL`） | プロバイダ（`OpenAI` / `Anthropic` / `Google` / `Mistral` / `Amazon` / `NVIDIA` / `Sakana AI` / `DeepSeek` / `Qwen` / `Zhipu` / `Meta`） |
-   | `modelName` | `string`（`TEXT NOT NULL`） | モデル名（例: `GPT-6.2 Astra`, `Claude Sonnet 5.5`, `Mistral Large 4`, `Amazon Ergo`, `Nemotron 3 Ultra`, `Sakana Namazu`, `Muse Spark`） |
+   | `provider` | `string`（`TEXT NOT NULL`） | プロバイダ（例: `OpenAI` / `Anthropic` / `Google` 等） |
+   | `modelName` | `string`（`TEXT NOT NULL`） | モデル名（例: `GPT-6.2 Astra`, `Claude Sonnet 5.5` 等） |
    | `grade` | `string`（`TEXT NOT NULL`） | モデル階級（`Frontier` / `Standard` / `Mini`） |
    | `inputPricePer1M` | `number`（`REAL NOT NULL`） | 入力単価（USD / 100万トークン） |
    | `outputPricePer1M` | `number`（`REAL NOT NULL`） | 出力単価（USD / 100万トークン） |
@@ -272,13 +256,13 @@ flowchart LR
    - **一意制約・外部キー制約**: `FOREIGN KEY (modelId) REFERENCES ai_models(id)` および `(serviceName, modelId, billingCycle)` の複合 `UNIQUE` 制約を設定しており、存在しない `modelId` 指定や同一サービス・モデル・周期の重複登録は HTTP `400` エラーとなる。
 
 3. **正規化・損益計算・Malloy OLAP 参照／集計仕様**:
-   - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合し、単価・計算式・集計定義を 1 ファイル（SSOT）に集約している。
+   - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合する。
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
    - **定額 vs API 理論額の損益（`savingsUsd`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値は定額プランの割安（元が取れている状態）、負値は API 従量より割高であることを示す。
    - **Malloy 3 ビューによる参照統一**: 常駐インメモリ DuckDB 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。登録・更新・削除時は変更 ID のみをバックグラウンドで差分同期（`DELETE`＋`INSERT`）し、読み取り前に必ず同期完了を待機する。
 
-### 3.4.3. ルート仕様
+### 4.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
 | --- | --- | --- | --- |
@@ -291,21 +275,13 @@ flowchart LR
 | `GET /ai-audit/delete/:id` | 監査レコード削除確認画面 | パス `id` | HTML（`views/ai_audit_delete.ejs` / 不在時 `404`） |
 | `POST /ai-audit/delete/:id` | 監査レコード削除実行 | パス `id` | 成功時 `/ai-audit` へリダイレクト / 不在時 `404` |
 
-### 3.4.4. リソースごとの機能詳細・ページ構造
+### 4.4. リソースごとの画面構成・検索／集計仕様
 
-- **一覧・絞り込み・クロス集計（`GET /ai-audit`）**:
-  - **画面構造**: 上部にサマリカード（表示件数・月額定額合計・API理論額合計・差額および損益判定）、「＋ 新しい監査項目を追加する」ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`・「絞り込み」ボタン・「条件クリア」リンク）、一覧テーブル、その下部に「プロバイダ × モデル階級別 クロス集計」テーブルおよび折りたたみ式の「主要 AI プロバイダのプラン体系リファレンス」を配置する。
-  - **集計・検索仕様**: 一覧・サマリ・クロス集計はいずれも `buildMalloyWhere()` で組み立てた同一 `where` 条件を用いて `malloy/ai_audit.malloy` の `detail_list` / `summary` / `cross_summary` を常駐インメモリ DuckDB 上で並列実行する（モデル階級・ステータス一致、および `lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` による大文字小文字を区別しない部分一致）。`cross_summary` のモデル階級順はサーバ側（`AI_GRADE_ORDER`）で `Frontier` → `Standard` → `Mini` に並べ替える。
-- **新規追加（`GET /ai-audit/create`, `POST /ai-audit`）**:
-  - `GET /ai-audit/create` は `public/ai_audit_add.html` へリダイレクトし、初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）付きフォームを表示する。「登録」ボタン送信後は `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約検証を行い、成功時は挿入 ID を DuckDB 差分同期キューへ追加した上で `/ai-audit` へリダイレクトし、最新一覧・サマリ・クロス集計を表示する。不正・重複時は `400` で `views/error.ejs` を表示する。
-- **詳細表示（`GET /ai-audit/:id`）**:
-  - 一覧のサービス名リンクまたは「詳細」ボタンから遷移し、Malloy の `detail_list` ビューから取得したモデル API 単価・月額換算定額・API理論額・差額を含む全項目を表示する。下部に「編集」「削除」「一覧に戻る」を配置する。存在しない ID や不正 ID の場合は `404` 画面を表示する。
-- **編集・更新（`GET /ai-audit/edit/:id`, `POST /ai-audit/update/:id`）**:
-  - 一覧または詳細の「編集」ボタンから遷移し、DB の `ai_models` 一覧を動的に反映した編集フォームを表示する。「変更を保存」ボタン送信後、成功時は対象 ID を DuckDB へ差分同期し `/ai-audit/:id` へリダイレクトして更新後の詳細画面を表示する。不正・重複時は `400` でエラーメッセージ付きのまま編集画面を再描画する。
-- **削除確認・実行（`GET /ai-audit/delete/:id`, `POST /ai-audit/delete/:id`）**:
-  - 一覧または詳細の「削除」ボタンから遷移し、対象データの ID・サービス名・利用モデル・月額換算定額・API理論額・監査ステータスを確認表示する。「削除する」ボタン送信後に DB から削除し、対象 ID を DuckDB へ差分同期した上で `/ai-audit` へリダイレクトし削除後の最新一覧と集計を表示する（「キャンセル」で `/ai-audit/:id` へ戻る）。
+- **一覧・絞り込み・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`buildMalloyWhere()` で組み立てた同一 `where` 条件（階級・ステータス一致、`lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を `detail_list` / `summary` / `cross_summary` に渡し、常駐インメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は `AI_GRADE_ORDER`（`Frontier` → `Standard` → `Mini`）で並べ替える。
+- **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する。
+- **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。登録・更新・削除成功時は対象 ID を DuckDB 差分同期キューへ追加する。
 
-### 3.4.5. 画面遷移図
+### 4.5. 画面遷移図
 
 ```mermaid
 flowchart LR
@@ -354,7 +330,7 @@ flowchart LR
 
 ※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
 
-## 3.5. 授業で説明していない技術の概要と採用理由
+## 5. 授業で説明していない技術の概要と採用理由
 
 | 技術名 | 概要 | 採用の理由 |
 | --- | --- | --- |
