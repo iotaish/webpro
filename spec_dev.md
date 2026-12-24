@@ -260,7 +260,7 @@ flowchart LR
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
    - **定額 vs API 理論額の損益（`savingsUsd`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値は定額プランの割安（元が取れている状態）、負値は API 従量より割高であることを示す。
-   - **Malloy 3 ビューによる参照統一**: インメモリ DuckDB 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。登録・更新・削除時は `olapDirty` フラグを立て、次回参照時に SQLite から DuckDB へ全件再同期する。
+   - **Malloy 3 ビューによる参照統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、Malloy 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。
 
 ### 4.3. ルート仕様
 
@@ -279,7 +279,7 @@ flowchart LR
 
 - **一覧・絞り込み・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`buildMalloyWhere()` で組み立てた同一 `where` 条件（階級・ステータス一致、`lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を `detail_list` / `summary` / `cross_summary` に渡し、インメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は Malloy 側の `gradeOrder` ディメンションで `Frontier` → `Standard` → `Mini` に並べる。
 - **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する。
-- **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。登録・更新・削除成功時は `olapDirty` フラグを立て、次回参照時に DuckDB を再同期する。
+- **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
 ### 4.5. 画面遷移図
 
