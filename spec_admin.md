@@ -33,12 +33,11 @@
 
 ## 2.3. データ管理と永続化に関する仕様
 
-- **変更の経緯**: 初期実装ではメモリ内配列で管理していたが、サーバ再起動時に登録・編集・削除内容が失われるため、ファイルベースの永続化（SQLite）へ仕様変更した。
 - **授業・時間割管理（`/classes`）**:
   - `node:sqlite`（`DatabaseSync`）を用いて `data/timetable.db`（環境変数 `TIMETABLE_DB_PATH` でパス変更可）の `classes` テーブルに永続化する。
   - 旧スキーマ（`teacher` / `credits` / `memo` 列なし）の既存 DB を読み込んだ場合は、`ALTER TABLE ... ADD COLUMN` により安全に列を拡張する。
 - **積みゲー・積読リスト（`/backlog`）**:
-  - アプリ 1 での永続化方針を踏まえ、当初から `node:sqlite`（`DatabaseSync`）を用いて `data/backlog.db`（環境変数 `BACKLOG_DB_PATH` でパス変更可）の `backlog` テーブルに永続化する。
+  - `node:sqlite`（`DatabaseSync`）を用いて `data/backlog.db`（環境変数 `BACKLOG_DB_PATH` でパス変更可）の `backlog` テーブルに永続化する。
 - **AIサブスク・API従量コスト監査（`/ai-audit`）**:
   - OLTP（永続化・CRUD）には `node:sqlite`（`DatabaseSync`）を用いて `data/ai_audit.db`（環境変数 `AI_AUDIT_DB_PATH` でパス変更可）にモデル単価マスタ（`ai_models`）および監査対象データ（`ai_audits`）を永続化する。
   - OLAP（一覧・詳細・サマリ・プロバイダ × モデル階級クロス集計）には常駐インメモリ DuckDB（`:memory:`、ディスク非保存）と Malloy（`malloy/ai_audit.malloy`）を用い、更新時は変更 ID のみをバックグラウンドで差分同期する。
