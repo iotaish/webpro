@@ -458,23 +458,24 @@ app.get("/classes/:id", (req, res) => {
   res.render("classes_detail", { data: detail });
 });
 
+const CLASS_DUP_ERROR = "同じ科目名・曜日・時限・教室の授業がすでに登録されています。";
+
 app.post("/classes", (req, res) => {
   const parsed = parseClassPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/classes/create", "/classes");
-  }
-  const v = parsed.value;
-  try {
-    db.prepare(CLASS_SQL.insert).run(
-      v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じ科目名・曜日・時限・教室の授業がすでに登録されています。", "/classes/create", "/classes");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      db.prepare(CLASS_SQL.insert).run(
+        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo
+      );
+      return res.redirect("/classes");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = CLASS_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect("/classes");
+  return renderBadRequest(res, error, "/classes/create", "/classes");
 });
 
 app.post("/classes/update/:id", (req, res) => {
@@ -483,29 +484,20 @@ app.post("/classes/update/:id", (req, res) => {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
   const parsed = parseClassPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("classes_edit", {
-      data: { id: target.id, ...req.body },
-      days: ALLOWED_CLASS_DAYS,
-      error: parsed.error
-    });
-  }
-  const v = parsed.value;
-  try {
-    db.prepare(CLASS_SQL.update).run(
-      v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("classes_edit", {
-        data: { id: target.id, ...req.body },
-        days: ALLOWED_CLASS_DAYS,
-        error: "同じ科目名・曜日・時限・教室の授業がすでに登録されています。"
-      });
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      db.prepare(CLASS_SQL.update).run(
+        v.course, v.day, v.period, v.room, v.teacher, v.credits, v.memo, target.id
+      );
+      return res.redirect(`/classes/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = CLASS_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect(`/classes/${target.id}`);
+  return res.status(400).render("classes_edit", { data: { id: target.id, ...req.body }, days: ALLOWED_CLASS_DAYS, error });
 });
 
 app.post("/classes/delete/:id", (req, res) => {
@@ -683,23 +675,24 @@ app.get("/backlog/:id", (req, res) => {
   res.render("backlog_detail", { data: detail });
 });
 
+const BACKLOG_DUP_ERROR = "同じタイトル・種別・媒体のアイテムがすでに登録されています。";
+
 app.post("/backlog", (req, res) => {
   const parsed = parseBacklogPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/backlog/create", "/backlog");
-  }
-  const v = parsed.value;
-  try {
-    backlogDb.prepare(BACKLOG_SQL.insert).run(
-      v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じタイトル・種別・媒体のアイテムがすでに登録されています。", "/backlog/create", "/backlog");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      backlogDb.prepare(BACKLOG_SQL.insert).run(
+        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo
+      );
+      return res.redirect("/backlog");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = BACKLOG_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect("/backlog");
+  return renderBadRequest(res, error, "/backlog/create", "/backlog");
 });
 
 app.post("/backlog/update/:id", (req, res) => {
@@ -708,25 +701,20 @@ app.post("/backlog/update/:id", (req, res) => {
     return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
   const parsed = parseBacklogPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("backlog_edit", { data: { id: target.id, ...req.body }, ...BACKLOG_EDIT_CTX, error: parsed.error });
-  }
-  const v = parsed.value;
-  try {
-    backlogDb.prepare(BACKLOG_SQL.update).run(
-      v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("backlog_edit", {
-        data: { id: target.id, ...req.body },
-        ...BACKLOG_EDIT_CTX,
-        error: "同じタイトル・種別・媒体のアイテムがすでに登録されています。"
-      });
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      backlogDb.prepare(BACKLOG_SQL.update).run(
+        v.title, v.type, v.platform, v.yearsStacked, v.estimatedHours, v.status, v.memo, target.id
+      );
+      return res.redirect(`/backlog/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = BACKLOG_DUP_ERROR;
     }
-    throw err;
   }
-  res.redirect(`/backlog/${target.id}`);
+  return res.status(400).render("backlog_edit", { data: { id: target.id, ...req.body }, ...BACKLOG_EDIT_CTX, error });
 });
 
 app.post("/backlog/delete/:id", (req, res) => {
@@ -1163,24 +1151,25 @@ app.get("/ai-audit/:id", async (req, res, next) => {
   }
 });
 
+const AI_AUDIT_DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
+
 app.post("/ai-audit", (req, res) => {
   const parsed = parseAiAuditPayload(req.body);
-  if (parsed.error) {
-    return renderBadRequest(res, parsed.error, "/ai-audit/create", "/ai-audit");
-  }
-  const v = parsed.value;
-  try {
-    aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
-      v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return renderBadRequest(res, "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。", "/ai-audit/create", "/ai-audit");
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      aiAuditDb.prepare(AI_AUDIT_SQL.insertAudit).run(
+        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo
+      );
+      olapDirty = true;
+      return res.redirect("/ai-audit");
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = AI_AUDIT_DUP_ERROR;
     }
-    throw err;
   }
-  olapDirty = true;
-  res.redirect("/ai-audit");
+  return renderBadRequest(res, error, "/ai-audit/create", "/ai-audit");
 });
 
 app.post("/ai-audit/update/:id", (req, res) => {
@@ -1188,32 +1177,27 @@ app.post("/ai-audit/update/:id", (req, res) => {
   if (!target) {
     return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
   }
+  const parsed = parseAiAuditPayload(req.body);
+  let error = parsed.error || null;
+  if (!error) {
+    const v = parsed.value;
+    try {
+      aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
+        v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
+      );
+      olapDirty = true;
+      return res.redirect(`/ai-audit/${target.id}`);
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      error = AI_AUDIT_DUP_ERROR;
+    }
+  }
   const editCtx = {
     models: listAiModels(),
     billingCycles: ALLOWED_AI_BILLING_CYCLES,
     statuses: ALLOWED_AI_STATUSES
   };
-  const parsed = parseAiAuditPayload(req.body);
-  if (parsed.error) {
-    return res.status(400).render("ai_audit_edit", { data: { id: target.id, ...req.body }, ...editCtx, error: parsed.error });
-  }
-  const v = parsed.value;
-  try {
-    aiAuditDb.prepare(AI_AUDIT_SQL.update).run(
-      v.serviceName, v.modelId, v.billingCycle, v.contractFeeUsd, v.inputTokensM, v.outputTokensM, v.status, v.memo, target.id
-    );
-  } catch (err) {
-    if (isUniqueConstraintError(err)) {
-      return res.status(400).render("ai_audit_edit", {
-        data: { id: target.id, ...req.body },
-        ...editCtx,
-        error: "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。"
-      });
-    }
-    throw err;
-  }
-  olapDirty = true;
-  res.redirect(`/ai-audit/${target.id}`);
+  return res.status(400).render("ai_audit_edit", { data: { id: target.id, ...req.body }, ...editCtx, error });
 });
 
 app.post("/ai-audit/delete/:id", (req, res) => {
