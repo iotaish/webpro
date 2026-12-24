@@ -308,7 +308,7 @@ const INITIAL_CLASSES = [
     room: "1231",
     teacher: "",
     credits: 2,
-    memo: "１２号館３階教室兼実習室１（情報工学科）"
+    memo: "09:00-11:00 / １２号館３階教室兼実習室１（情工）"
   },
   {
     course: "データ通信",
@@ -317,7 +317,7 @@ const INITIAL_CLASSES = [
     room: "3212",
     teacher: "",
     credits: 2,
-    memo: "３２１２演習室（情報工学科・インターネット系科目）"
+    memo: "09:00-11:00 / ３２１２演習室（情工 ※情報3年_インターネット）"
   },
   {
     course: "データサイエンス",
@@ -326,16 +326,16 @@ const INITIAL_CLASSES = [
     room: "3212",
     teacher: "",
     credits: 2,
-    memo: "３２１２演習室（情報工学科）"
+    memo: "14:00-16:00 / ３２１２演習室（情工）"
   },
   {
     course: "アジャイルワーク１",
     day: "水",
     period: "5-8限",
-    room: "7212",
+    room: "7212, 7301",
     teacher: "",
     credits: 2,
-    memo: "７２２演習室（情報工学科・プログラミング演習１）"
+    memo: "13:00-17:00 / ７２２演習室・７３１講義室（情工 ※情報_プログラミング演習１）"
   },
   {
     course: "微分積分",
@@ -344,7 +344,7 @@ const INITIAL_CLASSES = [
     room: "8108",
     teacher: "",
     credits: 2,
-    memo: "８１０８講義室（情報工学科 aクラス）"
+    memo: "10:00-12:00 / ８１０８講義室（情工_aクラス）"
   },
   {
     course: "Webプログラミング",
@@ -353,7 +353,7 @@ const INITIAL_CLASSES = [
     room: "7104",
     teacher: "須田 博之",
     credits: 2,
-    memo: "７１０４演習室　新習志野（Node.js / Express による Web アプリケーション開発）"
+    memo: "11:00-13:00 / ７１０４演習室　新習志野（情工）"
   },
   {
     course: "教育原理",
@@ -362,7 +362,7 @@ const INITIAL_CLASSES = [
     room: "611",
     teacher: "",
     credits: 2,
-    memo: "６１１講義室（教職科目）"
+    memo: "14:00-16:00 / ６１１講義室"
   }
 ];
 
