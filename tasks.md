@@ -27,8 +27,10 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
    - [x] `/keiyo2` 配列外アクセスおよび 500 エラー戻り先バグの修正（#49） :computer:
    - [x] プラン体系調査反映・単価 `1M` 表記削除・全アプリ UI 洗練（#50） :computer:
    - [x] 全 16 画面の `viewport` 対応・セマンティック HTML 刷新・台帳風デザインシステム適用（#53, #54, #55） :computer:
-   - [x] `app5.js` 先頭 `"use strict";` 設定および各ルートの動作確認 :computer:
-   - [x] `GET /` リダイレクト・共通エラー画面ヘッダ統合・ID 検証厳格化・Malloy 改行エスケープ・許可リスト検証・更新時 `id` 保護 :computer:
+   - [x] 全 `.js` ファイル先頭 `"use strict";` 設定および各ルートの動作確認 :computer:
+   - [x] `GET /` リダイレクト・共通エラー画面ヘッダ統合・ID 検証厳格化・Malloy 改行エスケープ・更新時 `id` 保護 :computer:
+   - [x] `/ai-audit` の Malloy 多軸絞り込み・並び替え機能追加 :computer:
+   - [x] `app5.js` を廃止し `app.js` + `routes/` + `lib/` の CommonJS モジュール構成へ分割・過去演習ルート・未使用ファイル整理 :computer:
 - [x] 3. 仕様書（第1部〜第3部）の最終仕上げ
    - [x] 開発者向け仕様書（第3部）：SQL 外出し・OLAP 仕様・遷移トリガー・共通ヘッダ注記の反映（#43, #45, #47, #48, #56） :writing_hand:
    - [x] 管理者向け仕様書（第2部）：インストール・起動/停止・DB 永続化・既知の制約事項の記述（#18, #44, #47） :writing_hand:
@@ -36,6 +38,6 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
    - [x] 仕様書を役割別 4 ファイル構成（`spec.md` / `spec_user.md` / `spec_admin.md` / `spec_dev.md`）へ分割（#58） :writing_hand:
    - [x] 利用者向け仕様書用のスクリーンショット取得・保存と画面イメージ組み込み :computer:
 - [ ] 4. 最終確認・提出
-   - [x] 実装（`app5.js` / `malloy/` / `views/` 等）と仕様書一式の整合確認 :computer:
+   - [x] 実装（`app.js` / `routes/` / `lib/` / `malloy/` / `views/` 等）と仕様書一式の整合確認 :computer:
    - [ ] GitHub 上での Markdown / Mermaid 表示確認 :computer:
    - [ ] レポート提出（ソースコードリポジトリ URL 記載を含む） :tada:

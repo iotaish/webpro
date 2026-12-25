@@ -38,9 +38,12 @@
           曜日
           <select id="filter-day" name="day">
             <option value="">すべて</option>
-            <% for (let d of days) { %>
-              <option value="<%= d %>" <%= day === d ? "selected" : "" %>><%= d %></option>
-            <% } %>
+            <option value="月" <%= day === "月" ? "selected" : "" %>>月</option>
+            <option value="火" <%= day === "火" ? "selected" : "" %>>火</option>
+            <option value="水" <%= day === "水" ? "selected" : "" %>>水</option>
+            <option value="木" <%= day === "木" ? "selected" : "" %>>木</option>
+            <option value="金" <%= day === "金" ? "selected" : "" %>>金</option>
+            <option value="土" <%= day === "土" ? "selected" : "" %>>土</option>
           </select>
         </label>
 

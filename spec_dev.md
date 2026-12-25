@@ -1,7 +1,7 @@
 # Webアプリケーション開発 仕様書（第3部：開発者向け仕様）
 
 - **ソースコードリポジトリ**: https://github.com/iotaish/webpro
-- **対象サーバファイル**: `app5.js`
+- **対象サーバファイル**: `app.js`
 - **仕様書全体**: [仕様書トップ（目次・対象アプリ一覧）][spec-top]
 - **関連文書**: [第1部：利用者向け仕様][spec-user] / [第2部：管理者向け仕様][spec-admin]
 
@@ -9,7 +9,15 @@
 
 ```text
 .
-├── app5.js                         # メインサーバ（EJS SSR ルーティング・フォーム処理）
+├── app.js                          # エントリポイント（Express 設定・ルーター登録・起動/停止）
+├── routes/                         # アプリ別の Express ルーター（各ファイルにルートを明示記述）
+│   ├── classes.js                  # /classes の CRUD・絞り込みルート
+│   ├── backlog.js                  # /backlog の CRUD・絞り込みルート
+│   └── ai_audit.js                 # /ai-audit の CRUD・多軸絞り込み・並び替えルート
+├── lib/                            # 共通ユーティリティ・OLAP 接続・初期データ
+│   ├── db.js                       # SQLite オープン・sql/*.sql 読込・ID パース
+│   ├── olap.js                     # DuckDB ATTACH + Malloy クエリ実行
+│   └── seeds.js                    # 初期データ配列
 ├── package.json                    # 依存パッケージおよび起動スクリプト（npm start）
 ├── README.md                       # リポジトリ概要・起動手順・仕様書リンク
 ├── tasks.md                        # レポート作成タスクリスト
@@ -22,26 +30,28 @@
 ├── sql/                            # 外部 SQL クエリ定義（-- name: 区切り）
 │   └── <resource>.sql              # 各アプリ用のテーブル定義・CRUD・検索クエリ
 ├── malloy/                         # OLAP セマンティックモデル定義
-│   └── ai_audit.malloy             # /ai-audit 用セマンティックモデル（一覧・詳細・サマリ・クロス集計）
+│   └── ai_audit.malloy             # /ai-audit 用セマンティックモデル（一覧・並び替え・詳細・サマリ・クロス集計）
 ├── public/                         # 静的ファイル（新規追加フォーム HTML・CSS）
 │   ├── app.css                     # 全アプリ共通スタイルシート
 │   └── <resource>_add.html         # 各アプリの新規追加フォーム
 └── views/                          # EJS テンプレート（SSR 描画・400/500/404 応答）
     ├── _nav.ejs                    # 全アプリ共通ナビゲーションヘッダ
-    ├── error.ejs                   # 400 / 500 共通エラーテンプレート（戻るリンク付き）
+    ├── error.ejs                   # 400 / 404 / 500 共通エラーテンプレート（戻るリンク付き）
     ├── <resource>.ejs              # 一覧画面テンプレート
     ├── <resource>_detail.ejs       # 詳細画面テンプレート
     ├── <resource>_edit.ejs         # 編集画面テンプレート
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
 
-- **共通エントリポイント**: `GET /` へのアクセスは `/classes` へ `302` リダイレクトする。
+- **共通エントリポイント・内部構成**: `GET /` は `/classes` へ `302` リダイレクトする。エントリポイント `app.js` と `routes/`・`lib/` に責務分離した CommonJS モジュール構成とし、全 `.js` ファイル先頭に `"use strict";` を記載している（過去演習のサンプルルートおよび未使用ファイルは除去済み）。
 
 ## 2. システム1：授業・時間割管理（`/classes`）
 
+履修授業の時間割情報（科目名・曜日・時限・教室・担当教員・単位数・メモ）を SQLite に永続化し、一覧・曜日/キーワード絞り込み・合計単位数確認・CRUD 操作を提供するシステムである。
+
 ### 2.1. 関連ファイル
 
-- サーバ: `app5.js`（`/classes` 系ルート）
+- サーバ: `app.js`, `routes/classes.js`, `lib/db.js`, `lib/seeds.js`
 - SQL: `sql/classes.sql`
 - テンプレート: `views/classes.ejs`, `views/classes_detail.ejs`, `views/classes_edit.ejs`, `views/classes_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/classes_add.html`
@@ -76,8 +86,8 @@
 
 ### 2.4. リソースごとの画面構成・検索仕様
 
-- **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE :like` の部分一致で絞り込み、`id` 昇順で取得する。
-- **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（API 等の直接送信で任意数値欄が未指定の場合は `parseClassPayload()` が既定値を補完する）。
+- **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE '%' || LOWER(:q) || '%'` の部分一致で絞り込み、`id` 昇順で取得する。
+- **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を定義リスト形式（`<dl>`）で表示し、編集画面は既存値を初期入力する。削除確認画面では対象授業の ID・科目名・曜日・時限・教室を確認表示する。
 
 ### 2.5. 画面遷移図
@@ -133,9 +143,11 @@ flowchart LR
 
 ## 3. システム2：積みゲー・積読リスト（`/backlog`）
 
+未消化のゲームや書籍（タイトル・種別・媒体・積み年数・想定所要時間・ステータス・メモ）を SQLite に永続化し、一覧・種別/ステータス/キーワード絞り込み・未消化時間集計・CRUD 操作を提供するシステムである。
+
 ### 3.1. 関連ファイル
 
-- サーバ: `app5.js`（`/backlog` 系ルート）
+- サーバ: `app.js`, `routes/backlog.js`, `lib/db.js`, `lib/seeds.js`
 - SQL: `sql/backlog.sql`
 - テンプレート: `views/backlog.ejs`, `views/backlog_detail.ejs`, `views/backlog_edit.ejs`, `views/backlog_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/backlog_add.html`
@@ -170,8 +182,8 @@ flowchart LR
 
 ### 3.4. リソースごとの画面構成・集計仕様
 
-- **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE :like` の部分一致で、`id` 昇順で取得する。
-- **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（直接送信で未指定時は `parseBacklogPayload()` が既定値を補完する）。
+- **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE '%' || LOWER(:q) || '%'` の部分一致で、`id` 昇順で取得する。
+- **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を定義リスト形式（`<dl>`）で表示し、編集画面は既存値を初期入力する。削除確認画面では対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。
 
 ### 3.5. 画面遷移図
@@ -227,9 +239,11 @@ flowchart LR
 
 ## 4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
 
+AI サブスクリプション定額料金と API 従量利用時の理論額をモデル単価マスタ（`ai_models`）と結合して比較し、Malloy + DuckDB による多軸絞り込み・並び替え・クロス集計と CRUD 操作を提供するシステムである。
+
 ### 4.1. 関連ファイル
 
-- サーバ: `app5.js`（`/ai-audit` 系ルート）
+- サーバ: `app.js`, `routes/ai_audit.js`, `lib/db.js`, `lib/olap.js`, `lib/seeds.js`
 - SQL: `sql/ai_audit.sql`
 - Malloy: `malloy/ai_audit.malloy`
 - テンプレート: `views/ai_audit.ejs`, `views/ai_audit_detail.ejs`, `views/ai_audit_edit.ejs`, `views/ai_audit_delete.ejs`, `views/error.ejs`
@@ -268,14 +282,14 @@ flowchart LR
    - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合する。
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
-   - **定額 vs API 理論額の損益（`savingsUsd`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値は定額プランの割安（元が取れている状態）、負値は API 従量より割高であることを示す。
-   - **Malloy 3 ビューによる参照統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、Malloy 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。
+   - **定額 vs API 理論額の損益（`savingsUsd` / `costVerdict`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値（0 以上）は定額プランの割安（`costVerdict = 'savings'`）、負値（0 未満）は API 従量より割高（`costVerdict = 'api_cheaper'`）であることを示す。
+   - **Malloy ビューによる参照・並び替え・集計の統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、単一レコード詳細用の `detail_list` と、サマリ・クロス集計（`cross_summary`）・並び替え済み明細を `nest:` で束ねた 5 つの一覧ビュー（`list_id_asc` / `list_savings_asc` / `list_savings_desc` / `list_sub_desc` / `list_api_desc`）を実行する。
 
 ### 4.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
 | --- | --- | --- | --- |
-| `GET /ai-audit` | 一覧・サマリ・クロス集計・絞り込み画面 | `?grade=階級&status=状態&q=キーワード` | HTML（`views/ai_audit.ejs`） |
+| `GET /ai-audit` | 一覧・サマリ・クロス集計・多軸絞り込み・並び替え画面 | `?provider=プロバイダ&grade=階級&billingCycle=契約周期&status=状態&verdict=損益判定&sort=並び順&q=キーワード` | HTML（`views/ai_audit.ejs`） |
 | `GET /ai-audit/create` | 新規追加フォーム誘導 | — | `/public/ai_audit_add.html` へリダイレクト |
 | `POST /ai-audit` | 新規監査レコード登録 | フォーム（`serviceName`, `modelId`, `billingCycle`, `contractFeeUsd?`, `inputTokensM?`, `outputTokensM?`, `status?`, `memo?`） | 成功時 `/ai-audit` へリダイレクト / 不正時 `400` |
 | `GET /ai-audit/:id` | 監査レコード詳細画面 | パス `id`（正の整数） | HTML（`views/ai_audit_detail.ejs` / 不在時 `404`） |
@@ -286,15 +300,19 @@ flowchart LR
 
 ### 4.4. リソースごとの画面構成・検索／集計仕様
 
-- **一覧・絞り込み・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`grade` / `status` が許可リスト外の場合は Malloy クエリを実行せず 0 件として描画し、許可値の場合は `buildMalloyWhere()` で組み立てた同一 `where` 条件（階級・ステータス一致、`lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を `detail_list` / `summary` / `cross_summary` に渡してインメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は Malloy 側の `gradeOrder` ディメンションで `Frontier` → `Standard` → `Mini` に並べる。
-- **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（直接送信で未指定時は `parseAiAuditPayload()` が既定値を補完する）。
+- **一覧・絞り込み・並び替え・クロス集計（`GET /ai-audit`）**:
+   - **画面構成**: サマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込み／並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンスを配置する。
+   - **絞り込み条件**: `provider`（`sql/ai_audit.sql` の `listProviders` で `ai_models` から動的取得）・`grade`・`billingCycle`・`status`・`verdict`（`savings` / `api_cheaper`）・`q`（`serviceName` / `modelName` / `provider` / `memo` の部分一致）。
+   - **並び替え条件**: `sort`（`id_asc` [既定] / `savings_asc` / `savings_desc` / `sub_desc` / `api_desc`。不正値は `id_asc` へフォールバック）。
+   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を選択済み一覧ビュー（`list_*`、`list_base` 経由でサマリ・`cross_summary`・並び替え済み明細を `nest:` で定義）へ渡し、インメモリ DuckDB 上で 1 回のクエリとして実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
+- **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を定義リスト形式（`<dl>`）で表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
 ### 4.5. 画面遷移図
 
 ```mermaid
 flowchart LR
-  list["一覧・クロス集計・絞り込み<br/>GET /ai-audit"]
+  list["一覧・絞り込み・並び替え・クロス集計<br/>GET /ai-audit"]
   detail["詳細表示<br/>GET /ai-audit/:id"]
   create["新規登録<br/>GET /ai-audit/create"]
   create_proc(["新規登録処理<br/>POST /ai-audit"])
@@ -357,14 +375,15 @@ flowchart LR
 | --- | --- | --- |
 | `node:sqlite`（`DatabaseSync`） | Node.js 標準組み込みの同期型 SQLite データベースモジュール | 追加の外部 npm パッケージやネイティブビルドを不要にしつつ、Node.js 標準機能だけでデータをファイル永続化（`.db`）できるため採用。 |
 | SQL（`sql/*.sql` 外出し・プリペアドステートメント） | リレーショナル DB に対するクエリ言語。`sql/*.sql` に `-- name:` 区切りで外出しし、`db.prepare()` でパラメータ化して実行する | 授業ではメモリ内配列のみ扱ったが、永続化データに対する SQL インジェクション対策、および JS コードからの SQL 文字列分離による保守性向上のため採用。 |
-| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_list` / `summary` / `cross_summary`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
+| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_list` / `cross_summary` / `list_base` 派生 5 ビュー / `costVerdict`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向・ベクトル化実行エンジンを備えた組み込み型 OLAP データベース（今回は `:memory:` で使用） | Malloy の実行バックエンドとして、ディスク保存を行わずに高速な多次元集計（OLAP）をプロセス内で完結させるため採用。 |
 | `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外出しした SQL ファイル（`sql/*.sql`）や Malloy モデル（`malloy/ai_audit.malloy`）の読み込み、および DB 保存先ディレクトリ（`data/`）の自動作成を行うため採用。 |
-| `async` / `await`・`Promise.all` | 非同期処理を読みやすく記述し、複数の Promise を並列実行するための JavaScript 構文・API | `/ai-audit` において Malloy / DuckDB の `detail_list`・`summary`・`cross_summary` を並列実行し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
+| `async` / `await` | 非同期処理（Promise）を同期処理のように読みやすく記述するための JavaScript 構文 | `/ai-audit` において Malloy / DuckDB の非同期クエリ実行を簡潔に記述し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
 | Express エラーハンドリングミドルウェア（4 引数）・HTTP `400` / `500` 応答 | `app.use((err, req, res, next) => ...)` 形式の集中例外処理と、入力不正（`400`）・内部エラー（`500`）の適切なステータスコード応答 | 予期しない例外時にサーバがクラッシュしたり生のスタックトレースが露出したりするのを防ぎ、共通エラー画面（`views/error.ejs`）を安定して返すため採用。 |
 | `process.env`・`SIGINT` / `SIGTERM` シグナルハンドリング | 環境変数による実行設定（`PORT`・各 DB パス）と、終了シグナル捕捉による後処理 | ポート競合の回避や検証用 DB の分離を容易にし、停止時に DuckDB 接続を安全にクローズするため採用。 |
 | EJS パーシャル機能（`<%- include("_nav", ...)`） | 共通テンプレート断片（`views/_nav.ejs`）を各画面から読み込む EJS の仕組み | 全画面（エラー画面を含む）のナビゲーションヘッダを 1 ファイルで一元管理し、リンク変更時の修正漏れを防ぐため採用。 |
 | HTML フォーム／セマンティック要素・レスポンシブ CSS | `<select>`, `<textarea>`, `<button>`, `<input type="search">`, `min`/`max`/`step`, `<header>`, `<nav>`, `<main>`, `<dl>`, `<search>`, `<details>`, WAI-ARIA 属性、`<meta name="viewport">`, CSS 変数・Grid・`@media` | 決まった選択肢のみの入力強制、文書構造の意味付け・アクセシビリティ向上、およびスマートフォンから PC 幅まで崩れず閲覧できる台帳風 UI を実現するため採用。 |
+| CommonJS モジュール分割（`module.exports` / `require('./...')`）・`express.Router()` | 自作ファイルを責務ごとに分割し、Express のルーター単位でベース URL にマウントする仕組み | 3 アプリのルート定義・DB 共通処理・OLAP 処理・初期データを分離し、1 ファイルあたりの見通しと保守性を高めるため採用。 |
 
 [spec-top]: spec.md
 [spec-user]: spec_user.md

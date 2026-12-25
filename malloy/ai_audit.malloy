@@ -20,6 +20,10 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     apiEquivalentUsd is inputTokensM * ai_models.inputPricePer1M
       + outputTokensM * ai_models.outputPricePer1M
     savingsUsd is apiEquivalentUsd - monthlySubCostUsd
+    searchText is lower(concat(serviceName, ' ', ai_models.modelName, ' ', ai_models.provider, ' ', memo))
+    costVerdict is
+      pick 'savings' when savingsUsd >= 0
+      else 'api_cheaper'
 
   measure:
     itemCount is count()
@@ -27,8 +31,8 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     totalApiUsd is round(apiEquivalentUsd.sum(), 2)
     totalSavingsUsd is round(savingsUsd.sum(), 2)
 
-  view: detail_list is {
-    select:
+  view: detail_base is {
+    group_by:
       id
       serviceName
       modelId
@@ -46,13 +50,11 @@ source: ai_audits is duckdb.table('ai_audits') extend {
       monthlySubCostUsd
       apiEquivalentUsd
       savingsUsd
-    order_by: id asc
+      costVerdict
     limit: 10000
   }
 
-  view: summary is {
-    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
-  }
+  view: detail_list is detail_base + { order_by: id asc }
 
   view: cross_summary is {
     group_by: ai_models.provider, ai_models.grade, ai_models.gradeOrder
@@ -60,4 +62,15 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     order_by: provider asc, gradeOrder asc
     limit: 10000
   }
+
+  view: list_base is {
+    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
+    nest: crossSummary is cross_summary
+  }
+
+  view: list_id_asc is list_base + { nest: data is detail_list }
+  view: list_savings_asc is list_base + { nest: data is detail_base + { order_by: savingsUsd asc, id asc } }
+  view: list_savings_desc is list_base + { nest: data is detail_base + { order_by: savingsUsd desc, id asc } }
+  view: list_sub_desc is list_base + { nest: data is detail_base + { order_by: monthlySubCostUsd desc, id asc } }
+  view: list_api_desc is list_base + { nest: data is detail_base + { order_by: apiEquivalentUsd desc, id asc } }
 }

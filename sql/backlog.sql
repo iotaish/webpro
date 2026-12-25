@@ -16,7 +16,7 @@ SELECT id, title, type, platform, yearsStacked, estimatedHours, status, memo
 FROM backlog
 WHERE (:type = '' OR type = :type)
   AND (:status = '' OR status = :status)
-  AND (:keyword = '' OR LOWER(title) LIKE :like OR LOWER(platform) LIKE :like OR LOWER(memo) LIKE :like)
+  AND (:q = '' OR LOWER(title) LIKE '%' || LOWER(:q) || '%' OR LOWER(platform) LIKE '%' || LOWER(:q) || '%' OR LOWER(memo) LIKE '%' || LOWER(:q) || '%')
 ORDER BY id ASC;
 
 -- name: findById

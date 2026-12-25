@@ -38,9 +38,12 @@
         <p>
           <label for="edit-day">曜日</label>
           <select id="edit-day" name="day" required>
-            <% for (let d of days) { %>
-              <option value="<%= d %>" <%= data.day === d ? "selected" : "" %>><%= d %></option>
-            <% } %>
+            <option value="月" <%= data.day === "月" ? "selected" : "" %>>月</option>
+            <option value="火" <%= data.day === "火" ? "selected" : "" %>>火</option>
+            <option value="水" <%= data.day === "水" ? "selected" : "" %>>水</option>
+            <option value="木" <%= data.day === "木" ? "selected" : "" %>>木</option>
+            <option value="金" <%= data.day === "金" ? "selected" : "" %>>金</option>
+            <option value="土" <%= data.day === "土" ? "selected" : "" %>>土</option>
           </select>
         </p>
         <p>

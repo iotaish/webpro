@@ -667,6 +667,15 @@ details.reference .table-wrap {
 }
 
 @media (max-width: 720px) {
+  search label {
+    flex: 1 1 100%;
+  }
+
+  search select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   dl.summary > div {
     flex-basis: 45%;
     border-right: none;

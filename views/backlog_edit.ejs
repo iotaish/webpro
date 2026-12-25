@@ -38,9 +38,8 @@
         <p>
           <label for="edit-type">種別</label>
           <select id="edit-type" name="type" required>
-            <% for (let t of types) { %>
-              <option value="<%= t %>" <%= data.type === t ? "selected" : "" %>><%= t %></option>
-            <% } %>
+            <option value="ゲーム" <%= data.type === "ゲーム" ? "selected" : "" %>>ゲーム</option>
+            <option value="書籍" <%= data.type === "書籍" ? "selected" : "" %>>書籍</option>
           </select>
         </p>
         <p>
@@ -58,9 +57,10 @@
         <p class="full">
           <label for="edit-status">ステータス</label>
           <select id="edit-status" name="status" required>
-            <% for (let s of statuses) { %>
-              <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
-            <% } %>
+            <option value="未着手" <%= data.status === "未着手" ? "selected" : "" %>>未着手</option>
+            <option value="進行中" <%= data.status === "進行中" ? "selected" : "" %>>進行中</option>
+            <option value="完了" <%= data.status === "完了" ? "selected" : "" %>>完了</option>
+            <option value="断念" <%= data.status === "断念" ? "selected" : "" %>>断念</option>
           </select>
         </p>
         <p class="full">

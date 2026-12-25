@@ -35,22 +35,18 @@ SELECT id, provider, modelName, grade, inputPricePer1M, outputPricePer1M
 FROM ai_models
 ORDER BY id ASC;
 
+-- name: listProviders
+SELECT DISTINCT provider
+FROM ai_models
+ORDER BY provider ASC;
+
 -- name: findModelId
 SELECT id
 FROM ai_models
 WHERE id = :id;
 
 -- name: findRawById
-SELECT
-  id,
-  serviceName,
-  modelId,
-  billingCycle,
-  contractFeeUsd,
-  inputTokensM,
-  outputTokensM,
-  status,
-  memo
+SELECT id
 FROM ai_audits
 WHERE id = :id;
 
