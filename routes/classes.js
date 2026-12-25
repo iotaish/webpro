@@ -1,14 +1,7 @@
 "use strict";
 
 const express = require("express");
-const {
-  openSqliteDb,
-  loadSqlQueries,
-  trimStr,
-  parseOptionalNumber,
-  findRowById,
-  isUniqueConstraintError
-} = require("../lib/db");
+const { openSqliteDb, loadSqlQueries, parseId } = require("../lib/db");
 const { INITIAL_CLASSES } = require("../lib/seeds");
 
 const router = express.Router();
@@ -29,13 +22,14 @@ const DUP_ERROR = "同じ科目名・曜日・時限・教室の授業がすで�
 
 function parseClassPayload(body) {
   const data = body || {};
-  const course = trimStr(data.course);
-  const day = trimStr(data.day);
-  const period = trimStr(data.period);
-  const room = trimStr(data.room);
-  const teacher = trimStr(data.teacher);
-  const memo = trimStr(data.memo);
-  const credits = parseOptionalNumber(data.credits, 2);
+  const course = String(data.course ?? "").trim();
+  const day = String(data.day ?? "").trim();
+  const period = String(data.period ?? "").trim();
+  const room = String(data.room ?? "").trim();
+  const teacher = String(data.teacher ?? "").trim();
+  const memo = String(data.memo ?? "").trim();
+  const creditsText = String(data.credits ?? "").trim();
+  const credits = creditsText === "" ? 2 : Number(creditsText);
 
   if (!course || !day || !period || !room) {
     return { error: "科目名・曜日・時限・教室は必須です。" };
@@ -54,20 +48,20 @@ function parseClassPayload(body) {
 
 // 一覧・絞り込み
 router.get("/", (req, res) => {
-  const dayFilter = trimStr(req.query.day);
-  const rawQ = trimStr(req.query.q);
-  const keyword = rawQ.toLowerCase();
-  const rows = db.prepare(SQL.list).all({
-    day: dayFilter,
+  const day = String(req.query.day ?? "").trim();
+  const q = String(req.query.q ?? "").trim();
+  const keyword = q.toLowerCase();
+  const data = db.prepare(SQL.list).all({
+    day,
     keyword,
     like: `%${keyword}%`
   });
 
   res.render("classes", {
-    data: rows,
+    data,
     days: ALLOWED_DAYS,
-    day: dayFilter,
-    q: rawQ
+    day,
+    q
   });
 });
 
@@ -78,7 +72,8 @@ router.get("/create", (req, res) => {
 
 // 編集フォーム
 router.get("/edit/:id", (req, res) => {
-  const detail = findRowById(db, SQL.findById, req.params.id);
+  const id = parseId(req.params.id);
+  const detail = id ? db.prepare(SQL.findById).get({ id }) : null;
   if (!detail) {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
@@ -87,7 +82,8 @@ router.get("/edit/:id", (req, res) => {
 
 // 削除確認
 router.get("/delete/:id", (req, res) => {
-  const detail = findRowById(db, SQL.findById, req.params.id);
+  const id = parseId(req.params.id);
+  const detail = id ? db.prepare(SQL.findById).get({ id }) : null;
   if (!detail) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
@@ -96,7 +92,8 @@ router.get("/delete/:id", (req, res) => {
 
 // 詳細
 router.get("/:id", (req, res) => {
-  const detail = findRowById(db, SQL.findById, req.params.id);
+  const id = parseId(req.params.id);
+  const detail = id ? db.prepare(SQL.findById).get({ id }) : null;
   if (!detail) {
     return res.status(404).render("classes_detail", { data: null, id: req.params.id });
   }
@@ -105,14 +102,13 @@ router.get("/:id", (req, res) => {
 
 // 新規登録処理
 router.post("/", (req, res) => {
-  const parsed = parseClassPayload(req.body);
-  let error = parsed.error || null;
+  let { error, value } = parseClassPayload(req.body);
   if (!error) {
     try {
-      db.prepare(SQL.insert).run(parsed.value);
+      db.prepare(SQL.insert).run(value);
       return res.redirect("/classes");
     } catch (err) {
-      if (!isUniqueConstraintError(err)) throw err;
+      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
       error = DUP_ERROR;
     }
   }
@@ -126,23 +122,23 @@ router.post("/", (req, res) => {
 
 // 更新処理
 router.post("/update/:id", (req, res) => {
-  const target = findRowById(db, SQL.findById, req.params.id);
+  const id = parseId(req.params.id);
+  const target = id ? db.prepare(SQL.findById).get({ id }) : null;
   if (!target) {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
-  const parsed = parseClassPayload(req.body);
-  let error = parsed.error || null;
+  let { error, value } = parseClassPayload(req.body);
   if (!error) {
     try {
-      db.prepare(SQL.update).run({ ...parsed.value, id: target.id });
-      return res.redirect(`/classes/${target.id}`);
+      db.prepare(SQL.update).run({ ...value, id });
+      return res.redirect(`/classes/${id}`);
     } catch (err) {
-      if (!isUniqueConstraintError(err)) throw err;
+      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
       error = DUP_ERROR;
     }
   }
   return res.status(400).render("classes_edit", {
-    data: { ...req.body, id: target.id },
+    data: { ...req.body, id },
     days: ALLOWED_DAYS,
     error
   });
@@ -150,11 +146,10 @@ router.post("/update/:id", (req, res) => {
 
 // 削除処理
 router.post("/delete/:id", (req, res) => {
-  const target = findRowById(db, SQL.findById, req.params.id);
-  if (!target) {
+  const id = parseId(req.params.id);
+  if (!id || db.prepare(SQL.deleteById).run({ id }).changes === 0) {
     return res.status(404).render("classes_delete", { data: null, id: req.params.id });
   }
-  db.prepare(SQL.deleteById).run({ id: target.id });
   res.redirect("/classes");
 });
 

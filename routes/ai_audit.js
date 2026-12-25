@@ -1,20 +1,8 @@
 "use strict";
 
 const express = require("express");
-const {
-  openSqliteDb,
-  loadSqlQueries,
-  trimStr,
-  parseOptionalNumber,
-  parsePositiveIntId,
-  findRowById,
-  isUniqueConstraintError
-} = require("../lib/db");
-const {
-  buildMalloyWhere,
-  runMalloyView,
-  findAiAuditDetailById
-} = require("../lib/olap");
+const { openSqliteDb, loadSqlQueries, parseId } = require("../lib/db");
+const { buildMalloyWhere, runMalloyView } = require("../lib/olap");
 const {
   INITIAL_AI_MODELS,
   INITIAL_AI_AUDITS,
@@ -46,31 +34,24 @@ const VERDICT_OPTIONS = [
   { value: "api_cheaper", label: "API従量が割安（-$0未満）" }
 ];
 const SORT_OPTIONS = [
-  { value: "id_asc", label: "ID 昇順（既定）" },
-  { value: "savings_asc", label: "差額 昇順（見直し優先）" },
-  { value: "savings_desc", label: "差額 降順（お得順）" },
-  { value: "sub_desc", label: "月額換算定額 降順" },
-  { value: "api_desc", label: "API理論額 降順" }
+  { value: "id_asc", label: "ID 昇順（既定）", view: "detail_list" },
+  { value: "savings_asc", label: "差額 昇順（見直し優先）", view: "detail_by_savings_asc" },
+  { value: "savings_desc", label: "差額 降順（お得順）", view: "detail_by_savings_desc" },
+  { value: "sub_desc", label: "月額換算定額 降順", view: "detail_by_sub_desc" },
+  { value: "api_desc", label: "API理論額 降順", view: "detail_by_api_desc" }
 ];
-const SORT_VIEWS = {
-  id_asc: "detail_list",
-  savings_asc: "detail_by_savings_asc",
-  savings_desc: "detail_by_savings_desc",
-  sub_desc: "detail_by_sub_desc",
-  api_desc: "detail_by_api_desc"
-};
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
 
 function parseAiAuditPayload(body) {
   const data = body || {};
-  const serviceName = trimStr(data.serviceName);
-  const modelId = parsePositiveIntId(data.modelId);
-  const billingCycle = trimStr(data.billingCycle);
-  const contractFeeUsd = parseOptionalNumber(data.contractFeeUsd, 0);
-  const inputTokensM = parseOptionalNumber(data.inputTokensM, 0);
-  const outputTokensM = parseOptionalNumber(data.outputTokensM, 0);
-  const status = trimStr(data.status) || "継続中";
-  const memo = trimStr(data.memo);
+  const serviceName = String(data.serviceName ?? "").trim();
+  const modelId = parseId(data.modelId);
+  const billingCycle = String(data.billingCycle ?? "").trim();
+  const contractFeeUsd = Number(String(data.contractFeeUsd ?? "").trim() || 0);
+  const inputTokensM = Number(String(data.inputTokensM ?? "").trim() || 0);
+  const outputTokensM = Number(String(data.outputTokensM ?? "").trim() || 0);
+  const status = String(data.status ?? "").trim() || "継続中";
+  const memo = String(data.memo ?? "").trim();
 
   if (!serviceName || !modelId || !billingCycle) {
     return { error: "サービス・プラン名・利用モデル・契約周期は必須です。" };
@@ -112,19 +93,19 @@ function parseAiAuditPayload(body) {
 // 一覧・多軸絞り込み・並び替え・クロス集計
 router.get("/", async (req, res, next) => {
   try {
-    const provider = trimStr(req.query.provider);
-    const grade = trimStr(req.query.grade);
-    const billingCycle = trimStr(req.query.billingCycle);
-    const status = trimStr(req.query.status);
-    const verdict = trimStr(req.query.verdict);
-    const rawSort = trimStr(req.query.sort);
-    const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
-    const q = trimStr(req.query.q);
+    const provider = String(req.query.provider ?? "").trim();
+    const grade = String(req.query.grade ?? "").trim();
+    const billingCycle = String(req.query.billingCycle ?? "").trim();
+    const status = String(req.query.status ?? "").trim();
+    const verdict = String(req.query.verdict ?? "").trim();
+    const rawSort = String(req.query.sort ?? "").trim();
+    const sortOption = SORT_OPTIONS.find((opt) => opt.value === rawSort) || SORT_OPTIONS[0];
+    const q = String(req.query.q ?? "").trim();
 
     const providers = db.prepare(SQL.listProviders).all().map((row) => row.provider);
     const whereClause = buildMalloyWhere({ provider, grade, billingCycle, status, verdict, q });
-    const [rows, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView(SORT_VIEWS[sort], whereClause),
+    const [data, summaryRows, crossSummary] = await Promise.all([
+      runMalloyView(sortOption.view, whereClause),
       runMalloyView("summary", whereClause),
       runMalloyView("cross_summary", whereClause)
     ]);
@@ -136,7 +117,7 @@ router.get("/", async (req, res, next) => {
     };
 
     res.render("ai_audit", {
-      data: rows,
+      data,
       summary,
       crossSummary,
       planCatalog: AI_PLAN_CATALOG,
@@ -151,7 +132,7 @@ router.get("/", async (req, res, next) => {
       billingCycle,
       status,
       verdict,
-      sort,
+      sort: sortOption.value,
       q
     });
   } catch (err) {
@@ -167,7 +148,8 @@ router.get("/create", (req, res) => {
 // 編集フォーム
 router.get("/edit/:id", async (req, res, next) => {
   try {
-    const detail = await findAiAuditDetailById(req.params.id);
+    const id = parseId(req.params.id);
+    const detail = id ? (await runMalloyView("detail_list", `id = ${id}`))[0] : null;
     if (!detail) {
       return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
     }
@@ -186,7 +168,8 @@ router.get("/edit/:id", async (req, res, next) => {
 // 削除確認
 router.get("/delete/:id", async (req, res, next) => {
   try {
-    const detail = await findAiAuditDetailById(req.params.id);
+    const id = parseId(req.params.id);
+    const detail = id ? (await runMalloyView("detail_list", `id = ${id}`))[0] : null;
     if (!detail) {
       return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
     }
@@ -199,7 +182,8 @@ router.get("/delete/:id", async (req, res, next) => {
 // 詳細
 router.get("/:id", async (req, res, next) => {
   try {
-    const detail = await findAiAuditDetailById(req.params.id);
+    const id = parseId(req.params.id);
+    const detail = id ? (await runMalloyView("detail_list", `id = ${id}`))[0] : null;
     if (!detail) {
       return res.status(404).render("ai_audit_detail", { data: null, id: req.params.id });
     }
@@ -211,14 +195,13 @@ router.get("/:id", async (req, res, next) => {
 
 // 新規登録処理
 router.post("/", (req, res) => {
-  const parsed = parseAiAuditPayload(req.body);
-  let error = parsed.error || null;
+  let { error, value } = parseAiAuditPayload(req.body);
   if (!error) {
     try {
-      db.prepare(SQL.insertAudit).run(parsed.value);
+      db.prepare(SQL.insertAudit).run(value);
       return res.redirect("/ai-audit");
     } catch (err) {
-      if (!isUniqueConstraintError(err)) throw err;
+      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
       error = DUP_ERROR;
     }
   }
@@ -232,23 +215,23 @@ router.post("/", (req, res) => {
 
 // 更新処理
 router.post("/update/:id", (req, res) => {
-  const target = findRowById(db, SQL.findRawById, req.params.id);
+  const id = parseId(req.params.id);
+  const target = id ? db.prepare(SQL.findRawById).get({ id }) : null;
   if (!target) {
     return res.status(404).render("ai_audit_edit", { data: null, id: req.params.id });
   }
-  const parsed = parseAiAuditPayload(req.body);
-  let error = parsed.error || null;
+  let { error, value } = parseAiAuditPayload(req.body);
   if (!error) {
     try {
-      db.prepare(SQL.update).run({ ...parsed.value, id: target.id });
-      return res.redirect(`/ai-audit/${target.id}`);
+      db.prepare(SQL.update).run({ ...value, id });
+      return res.redirect(`/ai-audit/${id}`);
     } catch (err) {
-      if (!isUniqueConstraintError(err)) throw err;
+      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
       error = DUP_ERROR;
     }
   }
   return res.status(400).render("ai_audit_edit", {
-    data: { ...req.body, id: target.id },
+    data: { ...req.body, id },
     models: db.prepare(SQL.listModels).all(),
     billingCycles: ALLOWED_BILLING_CYCLES,
     statuses: ALLOWED_STATUSES,
@@ -258,11 +241,10 @@ router.post("/update/:id", (req, res) => {
 
 // 削除処理
 router.post("/delete/:id", (req, res) => {
-  const target = findRowById(db, SQL.findRawById, req.params.id);
-  if (!target) {
+  const id = parseId(req.params.id);
+  if (!id || db.prepare(SQL.deleteById).run({ id }).changes === 0) {
     return res.status(404).render("ai_audit_delete", { data: null, id: req.params.id });
   }
-  db.prepare(SQL.deleteById).run({ id: target.id });
   res.redirect("/ai-audit");
 });
 
