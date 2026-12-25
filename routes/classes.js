@@ -7,8 +7,7 @@ const {
   trimStr,
   parseOptionalNumber,
   findRowById,
-  isUniqueConstraintError,
-  renderBadRequest
+  isUniqueConstraintError
 } = require("../lib/db");
 const { INITIAL_CLASSES } = require("../lib/seeds");
 
@@ -117,7 +116,12 @@ router.post("/", (req, res) => {
       error = DUP_ERROR;
     }
   }
-  return renderBadRequest(res, error, "/classes/create", "/classes");
+  return res.status(400).render("error", {
+    error,
+    backUrl: "/classes/create",
+    listUrl: "/classes",
+    active: "classes"
+  });
 });
 
 // 更新処理

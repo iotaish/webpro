@@ -2,8 +2,7 @@
 
 const path = require("node:path");
 const express = require("express");
-const { activeNavFromUrl } = require("./lib/db");
-const { closeOlap } = require("./lib/olap");
+const { olapConn } = require("./lib/olap");
 const classesRouter = require("./routes/classes");
 const backlogRouter = require("./routes/backlog");
 const aiAuditRouter = require("./routes/ai_audit");
@@ -32,7 +31,7 @@ app.use((err, req, res, next) => {
     error: "サーバ内部でエラーが発生しました。",
     backUrl: null,
     listUrl,
-    active: activeNavFromUrl(listUrl)
+    active: listUrl ? listUrl.slice(1) : ""
   });
 });
 
@@ -41,7 +40,7 @@ const server = app.listen(PORT, () => console.log(`Example app listening on port
 
 function shutdown() {
   server.close(() => {
-    Promise.resolve(closeOlap()).finally(() => process.exit(0));
+    Promise.resolve(olapConn.close()).finally(() => process.exit(0));
   });
 }
 

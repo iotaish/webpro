@@ -8,11 +8,9 @@ const {
   parseOptionalNumber,
   parsePositiveIntId,
   findRowById,
-  isUniqueConstraintError,
-  renderBadRequest
+  isUniqueConstraintError
 } = require("../lib/db");
 const {
-  initOlap,
   buildMalloyWhere,
   runMalloyView,
   findAiAuditDetailById
@@ -25,8 +23,7 @@ const {
 
 const router = express.Router();
 
-const { db, exists, filePath } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
-initOlap(filePath);
+const { db, exists } = openSqliteDb("AI_AUDIT_DB_PATH", "ai_audit.db");
 
 const SQL = loadSqlQueries("ai_audit.sql");
 db.exec(SQL.createTables);
@@ -63,14 +60,6 @@ const SORT_VIEWS = {
   api_desc: "detail_by_api_desc"
 };
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
-
-function listModels() {
-  return db.prepare(SQL.listModels).all();
-}
-
-function listProviders() {
-  return db.prepare(SQL.listProviders).all().map((row) => row.provider);
-}
 
 function parseAiAuditPayload(body) {
   const data = body || {};
@@ -120,37 +109,22 @@ function parseAiAuditPayload(body) {
   };
 }
 
-function parseAiAuditQuery(query) {
-  const providerFilter = trimStr(query.provider);
-  const gradeFilter = trimStr(query.grade);
-  const billingCycleFilter = trimStr(query.billingCycle);
-  const statusFilter = trimStr(query.status);
-  const verdictFilter = trimStr(query.verdict);
-  const rawSort = trimStr(query.sort);
-  const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
-  const detailView = SORT_VIEWS[sort];
-  const rawQ = trimStr(query.q);
-
-  return {
-    providerFilter,
-    gradeFilter,
-    billingCycleFilter,
-    statusFilter,
-    verdictFilter,
-    sort,
-    detailView,
-    rawQ
-  };
-}
-
 // 一覧・多軸絞り込み・並び替え・クロス集計
 router.get("/", async (req, res, next) => {
   try {
-    const providers = listProviders();
-    const filters = parseAiAuditQuery(req.query);
-    const whereClause = buildMalloyWhere(filters);
+    const provider = trimStr(req.query.provider);
+    const grade = trimStr(req.query.grade);
+    const billingCycle = trimStr(req.query.billingCycle);
+    const status = trimStr(req.query.status);
+    const verdict = trimStr(req.query.verdict);
+    const rawSort = trimStr(req.query.sort);
+    const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
+    const q = trimStr(req.query.q);
+
+    const providers = db.prepare(SQL.listProviders).all().map((row) => row.provider);
+    const whereClause = buildMalloyWhere({ provider, grade, billingCycle, status, verdict, q });
     const [rows, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView(filters.detailView, whereClause),
+      runMalloyView(SORT_VIEWS[sort], whereClause),
       runMalloyView("summary", whereClause),
       runMalloyView("cross_summary", whereClause)
     ]);
@@ -172,13 +146,13 @@ router.get("/", async (req, res, next) => {
       statuses: ALLOWED_STATUSES,
       verdicts: VERDICT_OPTIONS,
       sortOptions: SORT_OPTIONS,
-      provider: filters.providerFilter,
-      grade: filters.gradeFilter,
-      billingCycle: filters.billingCycleFilter,
-      status: filters.statusFilter,
-      verdict: filters.verdictFilter,
-      sort: filters.sort,
-      q: filters.rawQ
+      provider,
+      grade,
+      billingCycle,
+      status,
+      verdict,
+      sort,
+      q
     });
   } catch (err) {
     next(err);
@@ -199,7 +173,7 @@ router.get("/edit/:id", async (req, res, next) => {
     }
     res.render("ai_audit_edit", {
       data: detail,
-      models: listModels(),
+      models: db.prepare(SQL.listModels).all(),
       billingCycles: ALLOWED_BILLING_CYCLES,
       statuses: ALLOWED_STATUSES,
       error: null
@@ -248,7 +222,12 @@ router.post("/", (req, res) => {
       error = DUP_ERROR;
     }
   }
-  return renderBadRequest(res, error, "/ai-audit/create", "/ai-audit");
+  return res.status(400).render("error", {
+    error,
+    backUrl: "/ai-audit/create",
+    listUrl: "/ai-audit",
+    active: "ai-audit"
+  });
 });
 
 // 更新処理
@@ -270,7 +249,7 @@ router.post("/update/:id", (req, res) => {
   }
   return res.status(400).render("ai_audit_edit", {
     data: { ...req.body, id: target.id },
-    models: listModels(),
+    models: db.prepare(SQL.listModels).all(),
     billingCycles: ALLOWED_BILLING_CYCLES,
     statuses: ALLOWED_STATUSES,
     error

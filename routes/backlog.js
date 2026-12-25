@@ -7,8 +7,7 @@ const {
   trimStr,
   parseOptionalNumber,
   findRowById,
-  isUniqueConstraintError,
-  renderBadRequest
+  isUniqueConstraintError
 } = require("../lib/db");
 const { INITIAL_BACKLOG } = require("../lib/seeds");
 
@@ -133,7 +132,12 @@ router.post("/", (req, res) => {
       error = DUP_ERROR;
     }
   }
-  return renderBadRequest(res, error, "/backlog/create", "/backlog");
+  return res.status(400).render("error", {
+    error,
+    backUrl: "/backlog/create",
+    listUrl: "/backlog",
+    active: "backlog"
+  });
 });
 
 // 更新処理
