@@ -915,9 +915,26 @@ const { db: aiAuditDb, sql: AI_AUDIT_SQL, filePath: aiAuditDbPath } = initSqlite
 const ALLOWED_AI_GRADES = ["Frontier", "Standard", "Mini"];
 const ALLOWED_AI_BILLING_CYCLES = ["月額", "年額", "従量のみ"];
 const ALLOWED_AI_STATUSES = ["継続中", "要見直し", "解約候補"];
+const AI_VERDICT_OPTIONS = [
+  { value: "savings", label: "定額がお得（+$0以上）" },
+  { value: "api_cheaper", label: "API従量が割安（-$0未満）" }
+];
+const ALLOWED_AI_VERDICTS = AI_VERDICT_OPTIONS.map((o) => o.value);
+const AI_SORT_OPTIONS = [
+  { value: "id_asc", label: "ID 昇順（既定）", view: "detail_list" },
+  { value: "savings_asc", label: "差額 昇順（見直し優先）", view: "detail_by_savings_asc" },
+  { value: "savings_desc", label: "差額 降順（お得順）", view: "detail_by_savings_desc" },
+  { value: "sub_desc", label: "月額換算定額 降順", view: "detail_by_sub_desc" },
+  { value: "api_desc", label: "API理論額 降順", view: "detail_by_api_desc" }
+];
+const AI_SORT_VIEW_MAP = new Map(AI_SORT_OPTIONS.map((o) => [o.value, o.view]));
 
 function listAiModels() {
   return aiAuditDb.prepare(AI_AUDIT_SQL.listModels).all();
+}
+
+function listAiProviders() {
+  return aiAuditDb.prepare(AI_AUDIT_SQL.listProviders).all().map((row) => row.provider);
 }
 
 function parseAiAuditPayload(body) {
@@ -1000,13 +1017,29 @@ function ensureOlapModel() {
   return olapModelPromise;
 }
 
-function buildMalloyWhere({ gradeFilter, statusFilter, rawQ }) {
+function buildMalloyWhere({
+  providerFilter,
+  gradeFilter,
+  billingCycleFilter,
+  statusFilter,
+  verdictFilter,
+  rawQ
+}) {
   const clauses = [];
+  if (providerFilter) {
+    clauses.push(`ai_models.provider = ${escapeMalloyLiteral(providerFilter)}`);
+  }
   if (gradeFilter) {
     clauses.push(`ai_models.grade = ${escapeMalloyLiteral(gradeFilter)}`);
   }
+  if (billingCycleFilter) {
+    clauses.push(`billingCycle = ${escapeMalloyLiteral(billingCycleFilter)}`);
+  }
   if (statusFilter) {
     clauses.push(`status = ${escapeMalloyLiteral(statusFilter)}`);
+  }
+  if (verdictFilter) {
+    clauses.push(`costVerdict = ${escapeMalloyLiteral(verdictFilter)}`);
   }
   if (rawQ) {
     const likePattern = escapeMalloyLiteral(`%${rawQ.toLowerCase()}%`);
@@ -1036,12 +1069,22 @@ async function findAiAuditDetailById(rawId) {
 }
 
 app.get("/ai-audit", asyncRoute(async (req, res) => {
+  const providers = listAiProviders();
+  const providerFilter = trimStr(req.query.provider);
   const gradeFilter = trimStr(req.query.grade);
+  const billingCycleFilter = trimStr(req.query.billingCycle);
   const statusFilter = trimStr(req.query.status);
+  const verdictFilter = trimStr(req.query.verdict);
+  const rawSort = trimStr(req.query.sort);
+  const sort = AI_SORT_VIEW_MAP.has(rawSort) ? rawSort : "id_asc";
+  const detailView = AI_SORT_VIEW_MAP.get(sort);
   const rawQ = trimStr(req.query.q);
   const invalidFilter =
+    (providerFilter && !providers.includes(providerFilter)) ||
     (gradeFilter && !ALLOWED_AI_GRADES.includes(gradeFilter)) ||
-    (statusFilter && !ALLOWED_AI_STATUSES.includes(statusFilter));
+    (billingCycleFilter && !ALLOWED_AI_BILLING_CYCLES.includes(billingCycleFilter)) ||
+    (statusFilter && !ALLOWED_AI_STATUSES.includes(statusFilter)) ||
+    (verdictFilter && !ALLOWED_AI_VERDICTS.includes(verdictFilter));
   let rows = [];
   let summary = {
     itemCount: 0,
@@ -1051,10 +1094,17 @@ app.get("/ai-audit", asyncRoute(async (req, res) => {
   };
   let crossSummary = [];
   if (!invalidFilter) {
-    const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
+    const whereClause = buildMalloyWhere({
+      providerFilter,
+      gradeFilter,
+      billingCycleFilter,
+      statusFilter,
+      verdictFilter,
+      rawQ
+    });
     let summaryRows;
     [rows, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView("detail_list", whereClause),
+      runMalloyView(detailView, whereClause),
       runMalloyView("summary", whereClause),
       runMalloyView("cross_summary", whereClause)
     ]);
@@ -1066,10 +1116,18 @@ app.get("/ai-audit", asyncRoute(async (req, res) => {
     summary,
     crossSummary,
     planCatalog: AI_PLAN_CATALOG,
+    providers,
     grades: ALLOWED_AI_GRADES,
+    billingCycles: ALLOWED_AI_BILLING_CYCLES,
     statuses: ALLOWED_AI_STATUSES,
+    verdicts: AI_VERDICT_OPTIONS,
+    sortOptions: AI_SORT_OPTIONS,
+    provider: providerFilter,
     grade: gradeFilter,
+    billingCycle: billingCycleFilter,
     status: statusFilter,
+    verdict: verdictFilter,
+    sort,
     q: rawQ
   });
 }));

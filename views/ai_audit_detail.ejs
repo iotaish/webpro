@@ -21,6 +21,7 @@
     <% } else { %>
       <%
         const savings = Number(data.savingsUsd || 0);
+        const isSavings = data.costVerdict === "savings";
         const signedSavings = `${savings >= 0 ? "+" : "-"}$${Math.abs(savings).toFixed(2)}`;
         const statusClass = data.status === "継続中" ? "success" : data.status === "要見直し" ? "warning" : "danger";
       %>
@@ -76,8 +77,8 @@
           </div>
           <div>
             <dt>定額 vs API 差額</dt>
-            <dd class="<%= savings >= 0 ? "positive" : "negative" %>">
-              <%= signedSavings %>（<%= savings >= 0 ? "定額がお得" : "API従量が割安" %>）
+            <dd class="<%= isSavings ? "positive" : "negative" %>">
+              <%= signedSavings %>（<%= isSavings ? "定額がお得" : "API従量が割安" %>）
             </dd>
           </div>
           <div>

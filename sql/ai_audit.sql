@@ -35,6 +35,11 @@ SELECT id, provider, modelName, grade, inputPricePer1M, outputPricePer1M
 FROM ai_models
 ORDER BY id ASC;
 
+-- name: listProviders
+SELECT DISTINCT provider
+FROM ai_models
+ORDER BY provider ASC;
+
 -- name: findModelId
 SELECT id
 FROM ai_models
