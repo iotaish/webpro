@@ -48,7 +48,6 @@ const VERDICT_OPTIONS = [
   { value: "savings", label: "定額がお得（+$0以上）" },
   { value: "api_cheaper", label: "API従量が割安（-$0未満）" }
 ];
-const ALLOWED_VERDICTS = ["savings", "api_cheaper"];
 const SORT_OPTIONS = [
   { value: "id_asc", label: "ID 昇順（既定）" },
   { value: "savings_asc", label: "差額 昇順（見直し優先）" },
@@ -121,7 +120,7 @@ function parseAiAuditPayload(body) {
   };
 }
 
-function parseAiAuditQuery(query, providers) {
+function parseAiAuditQuery(query) {
   const providerFilter = trimStr(query.provider);
   const gradeFilter = trimStr(query.grade);
   const billingCycleFilter = trimStr(query.billingCycle);
@@ -131,12 +130,6 @@ function parseAiAuditQuery(query, providers) {
   const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
   const detailView = SORT_VIEWS[sort];
   const rawQ = trimStr(query.q);
-  const invalidFilter =
-    (providerFilter && !providers.includes(providerFilter)) ||
-    (gradeFilter && !ALLOWED_GRADES.includes(gradeFilter)) ||
-    (billingCycleFilter && !ALLOWED_BILLING_CYCLES.includes(billingCycleFilter)) ||
-    (statusFilter && !ALLOWED_STATUSES.includes(statusFilter)) ||
-    (verdictFilter && !ALLOWED_VERDICTS.includes(verdictFilter));
 
   return {
     providerFilter,
@@ -146,8 +139,7 @@ function parseAiAuditQuery(query, providers) {
     verdictFilter,
     sort,
     detailView,
-    rawQ,
-    invalidFilter
+    rawQ
   };
 }
 
@@ -155,22 +147,19 @@ function parseAiAuditQuery(query, providers) {
 router.get("/", async (req, res, next) => {
   try {
     const providers = listProviders();
-    const filters = parseAiAuditQuery(req.query, providers);
-    let rows = [];
-    let summary = { itemCount: 0, totalSubUsd: 0, totalApiUsd: 0, totalSavingsUsd: 0 };
-    let crossSummary = [];
-
-    if (!filters.invalidFilter) {
-      const whereClause = buildMalloyWhere(filters);
-      const [detailRows, summaryRows, crossRows] = await Promise.all([
-        runMalloyView(filters.detailView, whereClause),
-        runMalloyView("summary", whereClause),
-        runMalloyView("cross_summary", whereClause)
-      ]);
-      rows = detailRows;
-      summary = summaryRows[0] || summary;
-      crossSummary = crossRows;
-    }
+    const filters = parseAiAuditQuery(req.query);
+    const whereClause = buildMalloyWhere(filters);
+    const [rows, summaryRows, crossSummary] = await Promise.all([
+      runMalloyView(filters.detailView, whereClause),
+      runMalloyView("summary", whereClause),
+      runMalloyView("cross_summary", whereClause)
+    ]);
+    const summary = summaryRows[0] || {
+      itemCount: 0,
+      totalSubUsd: 0,
+      totalApiUsd: 0,
+      totalSavingsUsd: 0
+    };
 
     res.render("ai_audit", {
       data: rows,
