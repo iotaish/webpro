@@ -55,14 +55,6 @@ source: ai_audits is duckdb.table('ai_audits') extend {
   }
 
   view: detail_list is detail_base + { order_by: id asc }
-  view: detail_by_savings_asc is detail_base + { order_by: savingsUsd asc, id asc }
-  view: detail_by_savings_desc is detail_base + { order_by: savingsUsd desc, id asc }
-  view: detail_by_sub_desc is detail_base + { order_by: monthlySubCostUsd desc, id asc }
-  view: detail_by_api_desc is detail_base + { order_by: apiEquivalentUsd desc, id asc }
-
-  view: summary is {
-    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
-  }
 
   view: cross_summary is {
     group_by: ai_models.provider, ai_models.grade, ai_models.gradeOrder
@@ -70,4 +62,15 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     order_by: provider asc, gradeOrder asc
     limit: 10000
   }
+
+  view: list_base is {
+    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
+    nest: crossSummary is cross_summary
+  }
+
+  view: list_id_asc is list_base + { nest: data is detail_list }
+  view: list_savings_asc is list_base + { nest: data is detail_base + { order_by: savingsUsd asc, id asc } }
+  view: list_savings_desc is list_base + { nest: data is detail_base + { order_by: savingsUsd desc, id asc } }
+  view: list_sub_desc is list_base + { nest: data is detail_base + { order_by: monthlySubCostUsd desc, id asc } }
+  view: list_api_desc is list_base + { nest: data is detail_base + { order_by: apiEquivalentUsd desc, id asc } }
 }

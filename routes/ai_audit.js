@@ -25,11 +25,11 @@ if (!exists) {
 const ALLOWED_BILLING_CYCLES = ["月額", "年額", "従量のみ"];
 const ALLOWED_STATUSES = ["継続中", "要見直し", "解約候補"];
 const SORT_VIEWS = {
-  id_asc: "detail_list",
-  savings_asc: "detail_by_savings_asc",
-  savings_desc: "detail_by_savings_desc",
-  sub_desc: "detail_by_sub_desc",
-  api_desc: "detail_by_api_desc"
+  id_asc: "list_id_asc",
+  savings_asc: "list_savings_asc",
+  savings_desc: "list_savings_desc",
+  sub_desc: "list_sub_desc",
+  api_desc: "list_api_desc"
 };
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
 
@@ -86,10 +86,7 @@ router.get("/", async (req, res, next) => {
   try {
     const rawSort = String(req.query.sort ?? "").trim();
     const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
-    const result = (await runMalloyView(
-      `summary + { nest: data is ${SORT_VIEWS[sort]}, crossSummary is cross_summary }`,
-      buildMalloyWhere(req.query)
-    ))[0] || {};
+    const result = (await runMalloyView(SORT_VIEWS[sort], buildMalloyWhere(req.query)))[0] || {};
 
     res.render("ai_audit", {
       data: result.data || [],
