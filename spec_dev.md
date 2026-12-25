@@ -17,7 +17,7 @@
 ├── lib/                            # 共通ユーティリティ・OLAP 接続・初期データ
 │   ├── db.js                       # SQLite オープン・sql/*.sql 読込・ID パース
 │   ├── olap.js                     # DuckDB ATTACH + Malloy クエリ実行
-│   └── seeds.js                    # 初期データ配列・AI プラン一覧カタログ
+│   └── seeds.js                    # 初期データ配列
 ├── package.json                    # 依存パッケージおよび起動スクリプト（npm start）
 ├── README.md                       # リポジトリ概要・起動手順・仕様書リンク
 ├── tasks.md                        # レポート作成タスクリスト
@@ -304,7 +304,7 @@ AI サブスクリプション定額料金と API 従量利用時の理論額を
    - **画面構成**: サマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込み／並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンスを配置する。
    - **絞り込み条件**: `provider`（`sql/ai_audit.sql` の `listProviders` で `ai_models` から動的取得）・`grade`・`billingCycle`・`status`・`verdict`（`savings` / `api_cheaper`）・`q`（`serviceName` / `modelName` / `provider` / `memo` の部分一致）。
    - **並び替え条件**: `sort`（`id_asc` [既定] / `savings_asc` / `savings_desc` / `sub_desc` / `api_desc`。不正値は `id_asc` へフォールバック）。
-   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を選択済み詳細ビュー・`summary`・`cross_summary` に渡し、インメモリ DuckDB 上で並列実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
+   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を、選択済み詳細ビューと `cross_summary` を `nest:` でネストした `summary` クエリへ渡し、インメモリ DuckDB 上で 1 回のクエリとして実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
 - **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を定義リスト形式（`<dl>`）で表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
@@ -378,7 +378,7 @@ flowchart LR
 | Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_base` 派生 5 ビュー / `summary` / `cross_summary` / `costVerdict`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向・ベクトル化実行エンジンを備えた組み込み型 OLAP データベース（今回は `:memory:` で使用） | Malloy の実行バックエンドとして、ディスク保存を行わずに高速な多次元集計（OLAP）をプロセス内で完結させるため採用。 |
 | `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外出しした SQL ファイル（`sql/*.sql`）や Malloy モデル（`malloy/ai_audit.malloy`）の読み込み、および DB 保存先ディレクトリ（`data/`）の自動作成を行うため採用。 |
-| `async` / `await`・`Promise.all` | 非同期処理を読みやすく記述し、複数の Promise を並列実行するための JavaScript 構文・API | `/ai-audit` において Malloy / DuckDB の選択された詳細ビュー・`summary`・`cross_summary` を並列実行し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
+| `async` / `await` | 非同期処理（Promise）を同期処理のように読みやすく記述するための JavaScript 構文 | `/ai-audit` において Malloy / DuckDB の非同期クエリ実行を簡潔に記述し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
 | Express エラーハンドリングミドルウェア（4 引数）・HTTP `400` / `500` 応答 | `app.use((err, req, res, next) => ...)` 形式の集中例外処理と、入力不正（`400`）・内部エラー（`500`）の適切なステータスコード応答 | 予期しない例外時にサーバがクラッシュしたり生のスタックトレースが露出したりするのを防ぎ、共通エラー画面（`views/error.ejs`）を安定して返すため採用。 |
 | `process.env`・`SIGINT` / `SIGTERM` シグナルハンドリング | 環境変数による実行設定（`PORT`・各 DB パス）と、終了シグナル捕捉による後処理 | ポート競合の回避や検証用 DB の分離を容易にし、停止時に DuckDB 接続を安全にクローズするため採用。 |
 | EJS パーシャル機能（`<%- include("_nav", ...)`） | 共通テンプレート断片（`views/_nav.ejs`）を各画面から読み込む EJS の仕組み | 全画面（エラー画面を含む）のナビゲーションヘッダを 1 ファイルで一元管理し、リンク変更時の修正漏れを防ぐため採用。 |
