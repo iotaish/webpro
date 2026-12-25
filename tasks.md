@@ -30,7 +30,7 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
    - [x] 全 `.js` ファイル先頭 `"use strict";` 設定および各ルートの動作確認 :computer:
    - [x] `GET /` リダイレクト・共通エラー画面ヘッダ統合・ID 検証厳格化・Malloy 改行エスケープ・更新時 `id` 保護 :computer:
    - [x] `/ai-audit` の Malloy 多軸絞り込み・並び替え機能追加 :computer:
-   - [x] `app5.js` を廃止し `app.js` + `routes/` + `lib/` の CommonJS モジュール構成へ分割・過去演習ルート整理 :computer:
+   - [x] `app5.js` を廃止し `app.js` + `routes/` + `lib/` の CommonJS モジュール構成へ分割・過去演習ルート・未使用ファイル整理 :computer:
 - [x] 3. 仕様書（第1部〜第3部）の最終仕上げ
    - [x] 開発者向け仕様書（第3部）：SQL 外出し・OLAP 仕様・遷移トリガー・共通ヘッダ注記の反映（#43, #45, #47, #48, #56） :writing_hand:
    - [x] 管理者向け仕様書（第2部）：インストール・起動/停止・DB 永続化・既知の制約事項の記述（#18, #44, #47） :writing_hand:
