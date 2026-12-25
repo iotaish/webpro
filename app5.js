@@ -11,6 +11,10 @@ app.set('view engine', 'ejs');
 app.use("/public", express.static(__dirname + "/public"));
 app.use(express.urlencoded({ extended: true }));
 
+app.get("/", (req, res) => {
+  res.redirect("/classes");
+});
+
 app.get("/hello1", (req, res) => {
   const message1 = "Hello world";
   const message2 = "Bon jour";
@@ -281,8 +285,17 @@ function parseOptionalNumber(raw, fallback) {
 }
 
 function parsePositiveIntId(raw) {
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  if (typeof raw === "string") {
+    if (!/^[1-9]\d*$/.test(raw)) {
+      return null;
+    }
+    const id = Number(raw);
+    return Number.isSafeInteger(id) ? id : null;
+  }
+  if (typeof raw === "number") {
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  }
+  return null;
 }
 
 function findRowById(database, sql, rawId) {
@@ -290,8 +303,20 @@ function findRowById(database, sql, rawId) {
   return id ? database.prepare(sql).get({ id }) || null : null;
 }
 
+function activeNavFromUrl(listUrl) {
+  if (listUrl === "/classes") return "classes";
+  if (listUrl === "/backlog") return "backlog";
+  if (listUrl === "/ai-audit") return "ai-audit";
+  return "";
+}
+
 function renderBadRequest(res, error, backUrl, listUrl) {
-  return res.status(400).render("error", { error, backUrl, listUrl });
+  return res.status(400).render("error", {
+    error,
+    backUrl,
+    listUrl,
+    active: activeNavFromUrl(listUrl)
+  });
 }
 
 function isUniqueConstraintError(err) {
@@ -488,7 +513,7 @@ app.post("/classes/update/:id", (req, res) => {
       error = CLASS_DUP_ERROR;
     }
   }
-  return res.status(400).render("classes_edit", { data: { id: target.id, ...req.body }, days: ALLOWED_CLASS_DAYS, error });
+  return res.status(400).render("classes_edit", { data: { ...req.body, id: target.id }, days: ALLOWED_CLASS_DAYS, error });
 });
 
 app.post("/classes/delete/:id", (req, res) => {
@@ -687,7 +712,7 @@ app.post("/backlog/update/:id", (req, res) => {
       error = BACKLOG_DUP_ERROR;
     }
   }
-  return res.status(400).render("backlog_edit", { data: { id: target.id, ...req.body }, ...BACKLOG_EDIT_CTX, error });
+  return res.status(400).render("backlog_edit", { data: { ...req.body, id: target.id }, ...BACKLOG_EDIT_CTX, error });
 });
 
 app.post("/backlog/delete/:id", (req, res) => {
@@ -955,7 +980,7 @@ const olapRuntime = new SingleConnectionRuntime({ connection: olapConn });
 let olapModelPromise = null;
 
 function escapeMalloyLiteral(value) {
-  return `'${String(value ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  return `'${String(value ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\r/g, "\\r").replace(/\n/g, "\\n")}'`;
 }
 
 function ensureOlapModel() {
@@ -1021,18 +1046,27 @@ app.get("/ai-audit", async (req, res, next) => {
     const gradeFilter = trimStr(req.query.grade);
     const statusFilter = trimStr(req.query.status);
     const rawQ = trimStr(req.query.q);
-    const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
-    const [rows, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView("detail_list", whereClause),
-      runMalloyView("summary", whereClause),
-      runMalloyView("cross_summary", whereClause)
-    ]);
-    const summary = summaryRows[0] || {
+    const invalidFilter =
+      (gradeFilter && !ALLOWED_AI_GRADES.includes(gradeFilter)) ||
+      (statusFilter && !ALLOWED_AI_STATUSES.includes(statusFilter));
+    let rows = [];
+    let summary = {
       itemCount: 0,
       totalSubUsd: 0,
       totalApiUsd: 0,
       totalSavingsUsd: 0
     };
+    let crossSummary = [];
+    if (!invalidFilter) {
+      const whereClause = buildMalloyWhere({ gradeFilter, statusFilter, rawQ });
+      let summaryRows;
+      [rows, summaryRows, crossSummary] = await Promise.all([
+        runMalloyView("detail_list", whereClause),
+        runMalloyView("summary", whereClause),
+        runMalloyView("cross_summary", whereClause)
+      ]);
+      summary = summaryRows[0] || summary;
+    }
 
     res.render("ai_audit", {
       data: rows,
@@ -1134,7 +1168,7 @@ app.post("/ai-audit/update/:id", (req, res) => {
     billingCycles: ALLOWED_AI_BILLING_CYCLES,
     statuses: ALLOWED_AI_STATUSES
   };
-  return res.status(400).render("ai_audit_edit", { data: { id: target.id, ...req.body }, ...editCtx, error });
+  return res.status(400).render("ai_audit_edit", { data: { ...req.body, id: target.id }, ...editCtx, error });
 });
 
 app.post("/ai-audit/delete/:id", (req, res) => {
@@ -1155,7 +1189,8 @@ app.use((err, req, res, next) => {
     title: "サーバエラー",
     error: "サーバ内部でエラーが発生しました。",
     backUrl: null,
-    listUrl
+    listUrl,
+    active: activeNavFromUrl(listUrl)
   });
 });
 
