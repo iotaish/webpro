@@ -15,7 +15,7 @@
 │   ├── backlog.js                  # /backlog の CRUD・絞り込みルート
 │   └── ai_audit.js                 # /ai-audit の CRUD・多軸絞り込み・並び替えルート
 ├── lib/                            # 共通ユーティリティ・OLAP 接続・初期データ
-│   ├── db.js                       # SQLite オープン・sql/*.sql 読込・入力検証ヘルパー
+│   ├── db.js                       # SQLite オープン・sql/*.sql 読込・ID パース
 │   ├── olap.js                     # DuckDB ATTACH + Malloy クエリ実行
 │   └── seeds.js                    # 初期データ配列・AI プラン一覧カタログ
 ├── package.json                    # 依存パッケージおよび起動スクリプト（npm start）
