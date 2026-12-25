@@ -20,6 +20,7 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     apiEquivalentUsd is inputTokensM * ai_models.inputPricePer1M
       + outputTokensM * ai_models.outputPricePer1M
     savingsUsd is apiEquivalentUsd - monthlySubCostUsd
+    searchText is lower(concat(serviceName, ' ', ai_models.modelName, ' ', ai_models.provider, ' ', memo))
     costVerdict is
       pick 'savings' when savingsUsd >= 0
       else 'api_cheaper'
@@ -31,7 +32,7 @@ source: ai_audits is duckdb.table('ai_audits') extend {
     totalSavingsUsd is round(savingsUsd.sum(), 2)
 
   view: detail_base is {
-    select:
+    group_by:
       id
       serviceName
       modelId

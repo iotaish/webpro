@@ -3,11 +3,7 @@
 const express = require("express");
 const { openSqliteDb, loadSqlQueries, parseId } = require("../lib/db");
 const { buildMalloyWhere, runMalloyView } = require("../lib/olap");
-const {
-  INITIAL_AI_MODELS,
-  INITIAL_AI_AUDITS,
-  AI_PLAN_CATALOG
-} = require("../lib/seeds");
+const { INITIAL_AI_MODELS, INITIAL_AI_AUDITS } = require("../lib/seeds");
 
 const router = express.Router();
 
@@ -90,21 +86,16 @@ router.get("/", async (req, res, next) => {
   try {
     const rawSort = String(req.query.sort ?? "").trim();
     const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
-    const whereClause = buildMalloyWhere(req.query);
-    const [data, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView(SORT_VIEWS[sort], whereClause),
-      runMalloyView("summary", whereClause),
-      runMalloyView("cross_summary", whereClause)
-    ]);
+    const result = (await runMalloyView(
+      `summary + { nest: data is ${SORT_VIEWS[sort]}, crossSummary is cross_summary }`,
+      buildMalloyWhere(req.query)
+    ))[0] || {};
 
     res.render("ai_audit", {
-      data,
-      summary: summaryRows[0] || { itemCount: 0, totalSubUsd: 0, totalApiUsd: 0, totalSavingsUsd: 0 },
-      crossSummary,
-      planCatalog: AI_PLAN_CATALOG,
+      data: result.data || [],
+      summary: result,
+      crossSummary: result.crossSummary || [],
       providers: db.prepare(SQL.listProviders).all().map((row) => row.provider),
-      billingCycles: ALLOWED_BILLING_CYCLES,
-      statuses: ALLOWED_STATUSES,
       query: req.query,
       sort
     });
@@ -129,8 +120,6 @@ router.get("/edit/:id", async (req, res, next) => {
     res.render("ai_audit_edit", {
       data: detail,
       models: db.prepare(SQL.listModels).all(),
-      billingCycles: ALLOWED_BILLING_CYCLES,
-      statuses: ALLOWED_STATUSES,
       error: null
     });
   } catch (err) {
@@ -206,8 +195,6 @@ router.post("/update/:id", (req, res) => {
   return res.status(400).render("ai_audit_edit", {
     data: { ...req.body, id },
     models: db.prepare(SQL.listModels).all(),
-    billingCycles: ALLOWED_BILLING_CYCLES,
-    statuses: ALLOWED_STATUSES,
     error
   });
 });

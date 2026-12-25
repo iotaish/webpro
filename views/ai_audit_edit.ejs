@@ -48,9 +48,9 @@
         <p>
           <label for="edit-billingCycle">契約周期</label>
           <select id="edit-billingCycle" name="billingCycle" required>
-            <% for (let c of billingCycles) { %>
-              <option value="<%= c %>" <%= data.billingCycle === c ? "selected" : "" %>><%= c %></option>
-            <% } %>
+            <option value="月額" <%= data.billingCycle === "月額" ? "selected" : "" %>>月額</option>
+            <option value="年額" <%= data.billingCycle === "年額" ? "selected" : "" %>>年額</option>
+            <option value="従量のみ" <%= data.billingCycle === "従量のみ" ? "selected" : "" %>>従量のみ</option>
           </select>
         </p>
         <p>
@@ -68,9 +68,9 @@
         <p class="full">
           <label for="edit-status">監査ステータス</label>
           <select id="edit-status" name="status" required>
-            <% for (let s of statuses) { %>
-              <option value="<%= s %>" <%= data.status === s ? "selected" : "" %>><%= s %></option>
-            <% } %>
+            <option value="継続中" <%= data.status === "継続中" ? "selected" : "" %>>継続中</option>
+            <option value="要見直し" <%= data.status === "要見直し" ? "selected" : "" %>>要見直し</option>
+            <option value="解約候補" <%= data.status === "解約候補" ? "selected" : "" %>>解約候補</option>
           </select>
         </p>
         <p class="full">

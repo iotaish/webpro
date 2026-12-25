@@ -79,9 +79,9 @@
           契約周期
           <select id="filter-billingCycle" name="billingCycle">
             <option value="">すべて</option>
-            <% for (let c of billingCycles) { %>
-              <option value="<%= c %>" <%= query.billingCycle === c ? "selected" : "" %>><%= c %></option>
-            <% } %>
+            <option value="月額" <%= query.billingCycle === "月額" ? "selected" : "" %>>月額</option>
+            <option value="年額" <%= query.billingCycle === "年額" ? "selected" : "" %>>年額</option>
+            <option value="従量のみ" <%= query.billingCycle === "従量のみ" ? "selected" : "" %>>従量のみ</option>
           </select>
         </label>
 
@@ -89,9 +89,9 @@
           ステータス
           <select id="filter-status" name="status">
             <option value="">すべて</option>
-            <% for (let s of statuses) { %>
-              <option value="<%= s %>" <%= query.status === s ? "selected" : "" %>><%= s %></option>
-            <% } %>
+            <option value="継続中" <%= query.status === "継続中" ? "selected" : "" %>>継続中</option>
+            <option value="要見直し" <%= query.status === "要見直し" ? "selected" : "" %>>要見直し</option>
+            <option value="解約候補" <%= query.status === "解約候補" ? "selected" : "" %>>解約候補</option>
           </select>
         </label>
 
@@ -220,13 +220,61 @@
             </tr>
           </thead>
           <tbody>
-            <% for (let p of planCatalog) { %>
-              <tr>
-                <td><strong><%= p.provider %></strong></td>
-                <td><%= p.plans %></td>
-                <td><%= p.apiNote %></td>
-              </tr>
-            <% } %>
+            <tr>
+              <td><strong>OpenAI (ChatGPT)</strong></td>
+              <td>Free ($0) / Go ($8) / Plus ($20) / Pro 100 ($100) / Pro 200 ($200) / Pro 500 ($500) / Business ($25)</td>
+              <td>API 従量課金あり</td>
+            </tr>
+            <tr>
+              <td><strong>Anthropic (Claude)</strong></td>
+              <td>Free ($0) / Pro ($20, 年額 $200) / Max ($100) / Ultra ($200) / Team ($20〜$25)</td>
+              <td>API 従量課金あり</td>
+            </tr>
+            <tr>
+              <td><strong>Google (Google AI)</strong></td>
+              <td>Free ($0) / Plus ($4.99〜$9.99) / Pro ($19.99, 年額 $199.99) / Ultra ($99.99・$199.99)</td>
+              <td>AI Studio / Vertex AI 従量あり</td>
+            </tr>
+            <tr>
+              <td><strong>Mistral (Vibe)</strong></td>
+              <td>Vibe Free ($0) / Vibe Pro ($14.99, 学生 $5.99) / Vibe Team ($24.99)</td>
+              <td>La Plateforme API 従量あり</td>
+            </tr>
+            <tr>
+              <td><strong>Sakana AI (Fugu)</strong></td>
+              <td>Sakana Chat Free ($0) / Fugu Standard ($20) / Pro ($100) / Max ($200)</td>
+              <td>Sakana API 従量あり</td>
+            </tr>
+            <tr>
+              <td><strong>Zhipu (GLM)</strong></td>
+              <td>Web Chat Free ($0) / GLM Coding Lite ($18) / Pro ($80) / Max ($168)</td>
+              <td>Z.ai API 従量あり</td>
+            </tr>
+            <tr>
+              <td><strong>Qwen (Alibaba Cloud)</strong></td>
+              <td>QwenWork Plus ($20)・Pro ($40) / QwenCloud Lite ($6)・Essential ($10)・Standard ($18)・Pro ($43) / Coding ($50)</td>
+              <td>Model Studio 従量あり</td>
+            </tr>
+            <tr>
+              <td><strong>DeepSeek</strong></td>
+              <td>Web・モバイルチャット Free ($0)（有料個人サブスクなし）</td>
+              <td>時間帯別ピーク/オフピーク API 従量</td>
+            </tr>
+            <tr>
+              <td><strong>Amazon (Bedrock)</strong></td>
+              <td>個人向け定額サブスクなし（AWS オンデマンド / Flex / Priority 従量）</td>
+              <td>Amazon Ergo / Nova 2 従量</td>
+            </tr>
+            <tr>
+              <td><strong>NVIDIA</strong></td>
+              <td>build.nvidia.com 試用枠 Free（本番 API はパートナー経由）</td>
+              <td>OpenRouter / DeepInfra 等で従量</td>
+            </tr>
+            <tr>
+              <td><strong>Meta</strong></td>
+              <td>Meta AI 無料チャット（個人向け定額サブスクなし）</td>
+              <td>Meta Model API (Muse) / オープンウェイト従量</td>
+            </tr>
           </tbody>
         </table>
       </div>

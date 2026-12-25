@@ -58,22 +58,9 @@ router.get("/", (req, res) => {
   const type = String(req.query.type ?? "").trim();
   const status = String(req.query.status ?? "").trim();
   const q = String(req.query.q ?? "").trim();
-  const keyword = q.toLowerCase();
-  const data = db.prepare(SQL.list).all({
-    type,
-    status,
-    keyword,
-    like: `%${keyword}%`
-  });
+  const data = db.prepare(SQL.list).all({ type, status, q });
 
-  res.render("backlog", {
-    data,
-    types: ALLOWED_TYPES,
-    statuses: ALLOWED_STATUSES,
-    type,
-    status,
-    q
-  });
+  res.render("backlog", { data, type, status, q });
 });
 
 // 新規登録フォーム（※ /:id より前に定義）
@@ -88,12 +75,7 @@ router.get("/edit/:id", (req, res) => {
   if (!detail) {
     return res.status(404).render("backlog_edit", { data: null, id: req.params.id });
   }
-  res.render("backlog_edit", {
-    data: detail,
-    types: ALLOWED_TYPES,
-    statuses: ALLOWED_STATUSES,
-    error: null
-  });
+  res.render("backlog_edit", { data: detail, error: null });
 });
 
 // 削除確認
@@ -155,8 +137,6 @@ router.post("/update/:id", (req, res) => {
   }
   return res.status(400).render("backlog_edit", {
     data: { ...req.body, id },
-    types: ALLOWED_TYPES,
-    statuses: ALLOWED_STATUSES,
     error
   });
 });

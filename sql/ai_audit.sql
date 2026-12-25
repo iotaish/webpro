@@ -46,16 +46,7 @@ FROM ai_models
 WHERE id = :id;
 
 -- name: findRawById
-SELECT
-  id,
-  serviceName,
-  modelId,
-  billingCycle,
-  contractFeeUsd,
-  inputTokensM,
-  outputTokensM,
-  status,
-  memo
+SELECT id
 FROM ai_audits
 WHERE id = :id;
 

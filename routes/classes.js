@@ -50,19 +50,9 @@ function parseClassPayload(body) {
 router.get("/", (req, res) => {
   const day = String(req.query.day ?? "").trim();
   const q = String(req.query.q ?? "").trim();
-  const keyword = q.toLowerCase();
-  const data = db.prepare(SQL.list).all({
-    day,
-    keyword,
-    like: `%${keyword}%`
-  });
+  const data = db.prepare(SQL.list).all({ day, q });
 
-  res.render("classes", {
-    data,
-    days: ALLOWED_DAYS,
-    day,
-    q
-  });
+  res.render("classes", { data, day, q });
 });
 
 // 新規登録フォーム（※ /:id より前に定義）
@@ -77,7 +67,7 @@ router.get("/edit/:id", (req, res) => {
   if (!detail) {
     return res.status(404).render("classes_edit", { data: null, id: req.params.id });
   }
-  res.render("classes_edit", { data: detail, days: ALLOWED_DAYS, error: null });
+  res.render("classes_edit", { data: detail, error: null });
 });
 
 // 削除確認
@@ -139,7 +129,6 @@ router.post("/update/:id", (req, res) => {
   }
   return res.status(400).render("classes_edit", {
     data: { ...req.body, id },
-    days: ALLOWED_DAYS,
     error
   });
 });
