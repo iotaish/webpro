@@ -283,7 +283,7 @@ AI サブスクリプション定額料金と API 従量利用時の理論額を
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
    - **定額 vs API 理論額の損益（`savingsUsd` / `costVerdict`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値（0 以上）は定額プランの割安（`costVerdict = 'savings'`）、負値（0 未満）は API 従量より割高（`costVerdict = 'api_cheaper'`）であることを示す。
-   - **Malloy ビューによる参照・並び替え・集計の統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、共通射影 `detail_base` から派生した 5 つのソート済みビュー（`detail_list` / `detail_by_savings_asc` / `detail_by_savings_desc` / `detail_by_sub_desc` / `detail_by_api_desc`）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）を実行する。
+   - **Malloy ビューによる参照・並び替え・集計の統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、単一レコード詳細用の `detail_list` と、サマリ・クロス集計（`cross_summary`）・並び替え済み明細を `nest:` で束ねた 5 つの一覧ビュー（`list_id_asc` / `list_savings_asc` / `list_savings_desc` / `list_sub_desc` / `list_api_desc`）を実行する。
 
 ### 4.3. ルート仕様
 
@@ -304,7 +304,7 @@ AI サブスクリプション定額料金と API 従量利用時の理論額を
    - **画面構成**: サマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込み／並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンスを配置する。
    - **絞り込み条件**: `provider`（`sql/ai_audit.sql` の `listProviders` で `ai_models` から動的取得）・`grade`・`billingCycle`・`status`・`verdict`（`savings` / `api_cheaper`）・`q`（`serviceName` / `modelName` / `provider` / `memo` の部分一致）。
    - **並び替え条件**: `sort`（`id_asc` [既定] / `savings_asc` / `savings_desc` / `sub_desc` / `api_desc`。不正値は `id_asc` へフォールバック）。
-   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を、選択済み詳細ビューと `cross_summary` を `nest:` でネストした `summary` クエリへ渡し、インメモリ DuckDB 上で 1 回のクエリとして実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
+   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を選択済み一覧ビュー（`list_*`、`list_base` 経由でサマリ・`cross_summary`・並び替え済み明細を `nest:` で定義）へ渡し、インメモリ DuckDB 上で 1 回のクエリとして実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
 - **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を定義リスト形式（`<dl>`）で表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
@@ -375,7 +375,7 @@ flowchart LR
 | --- | --- | --- |
 | `node:sqlite`（`DatabaseSync`） | Node.js 標準組み込みの同期型 SQLite データベースモジュール | 追加の外部 npm パッケージやネイティブビルドを不要にしつつ、Node.js 標準機能だけでデータをファイル永続化（`.db`）できるため採用。 |
 | SQL（`sql/*.sql` 外出し・プリペアドステートメント） | リレーショナル DB に対するクエリ言語。`sql/*.sql` に `-- name:` 区切りで外出しし、`db.prepare()` でパラメータ化して実行する | 授業ではメモリ内配列のみ扱ったが、永続化データに対する SQL インジェクション対策、および JS コードからの SQL 文字列分離による保守性向上のため採用。 |
-| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_base` 派生 5 ビュー / `summary` / `cross_summary` / `costVerdict`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
+| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_list` / `cross_summary` / `list_base` 派生 5 ビュー / `costVerdict`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向・ベクトル化実行エンジンを備えた組み込み型 OLAP データベース（今回は `:memory:` で使用） | Malloy の実行バックエンドとして、ディスク保存を行わずに高速な多次元集計（OLAP）をプロセス内で完結させるため採用。 |
 | `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外出しした SQL ファイル（`sql/*.sql`）や Malloy モデル（`malloy/ai_audit.malloy`）の読み込み、および DB 保存先ディレクトリ（`data/`）の自動作成を行うため採用。 |
 | `async` / `await` | 非同期処理（Promise）を同期処理のように読みやすく記述するための JavaScript 構文 | `/ai-audit` において Malloy / DuckDB の非同期クエリ実行を簡潔に記述し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
