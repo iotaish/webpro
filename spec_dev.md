@@ -71,7 +71,7 @@
 
 ### 2.4. リソースごとの画面構成・検索仕様
 
-- **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE ?` の部分一致で絞り込み、`id` 昇順で取得する。
+- **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE :like` の部分一致で絞り込み、`id` 昇順で取得する。
 - **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を表形式で表示し、編集画面は既存値を初期入力する。削除確認画面では対象授業の ID・科目名・曜日・時限・教室を確認表示する。
 
@@ -122,7 +122,7 @@ flowchart LR
   notfound -->|"授業一覧に戻る"| list
 ```
 
-※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。図中の「404 画面」は `views/error.ejs` ではなく、各テンプレート（`views/classes_detail.ejs` / `views/classes_edit.ejs` / `views/classes_delete.ejs`）の `!data` 分岐で描画する。
 
 ## 3. システム2：積みゲー・積読リスト（`/backlog`）
 
@@ -163,7 +163,7 @@ flowchart LR
 
 ### 3.4. リソースごとの画面構成・集計仕様
 
-- **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE ?` の部分一致で、`id` 昇順で取得する。
+- **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE :like` の部分一致で、`id` 昇順で取得する。
 - **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を表形式で表示し、編集画面は既存値を初期入力する。削除確認画面では対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。
 
@@ -214,7 +214,7 @@ flowchart LR
   notfound -->|"一覧に戻る"| list
 ```
 
-※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。図中の「404 画面」は `views/error.ejs` ではなく、各テンプレート（`views/backlog_detail.ejs` / `views/backlog_edit.ejs` / `views/backlog_delete.ejs`）の `!data` 分岐で描画する。
 
 ## 4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
 
@@ -253,7 +253,7 @@ flowchart LR
    | `status` | `string`（`TEXT NOT NULL DEFAULT '継続中'`） | 監査ステータス（`継続中` / `要見直し` / `解約候補`） |
    | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
-   - **一意制約・外部キー制約**: `FOREIGN KEY (modelId) REFERENCES ai_models(id)` および `(serviceName, modelId, billingCycle)` の複合 `UNIQUE` 制約を設定しており、存在しない `modelId` 指定や同一サービス・モデル・周期の重複登録は HTTP `400` エラーとなる。
+   - **一意制約**: `(serviceName, modelId, billingCycle)` の複合 `UNIQUE` 制約を設定しており、存在しない `modelId` 指定や同一サービス・モデル・周期の重複登録は HTTP `400` エラーとなる。
 
 3. **正規化・損益計算・Malloy OLAP 参照／集計仕様**:
    - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合する。
@@ -328,9 +328,19 @@ flowchart LR
   notfound -->|"一覧に戻る"| list
 ```
 
-※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。
+※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。図中の「404 画面」は `views/error.ejs` ではなく、各テンプレート（`views/ai_audit_detail.ejs` / `views/ai_audit_edit.ejs` / `views/ai_audit_delete.ejs`）の `!data` 分岐で描画する。
 
-## 5. 授業で説明していない技術の概要と採用理由
+## 5. 共通操作方針（`keiyo2` との差異と理由）
+
+自作 3 システム（`/classes`・`/backlog`・`/ai-audit`）同士では、リソース名・HTTP メソッド・ページ遷移をすべて統一している。URL パス構造も授業例の `/keiyo2` に揃えており、ページ遷移で変更している箇所とその理由は以下のとおりである。
+
+| 観点 | 授業例 `/keiyo2` | 自作 3 システム（`/:resource`） | 変更した理由 |
+| --- | --- | --- | --- |
+| 削除操作・遷移 | `GET /keiyo2/delete/:number` で即時削除 | 削除確認画面（`GET /:resource/delete/:id`）を挟み、`POST /:resource/delete/:id` で削除 | リンク誤クリックやクローラ等の `GET` アクセスによる誤削除を防ぎ、副作用のある操作を `POST` に統一するため。 |
+| 登録後の遷移 | `POST /keiyo2` から直接 `render` で一覧表示 | `302` リダイレクトで `GET /:resource` へ遷移（PRG） | ブラウザ再読み込み時のフォーム二重送信（重複登録）を防ぐため。 |
+| 更新後の遷移 | `POST /keiyo2/update/:number` 後に一覧へリダイレクト | `302` リダイレクトで更新対象の詳細画面（`/:resource/:id`）へ遷移 | 保存直後に更新内容をその場で確認できるようにするため。 |
+
+## 6. 授業で説明していない技術の概要と採用理由
 
 | 技術名 | 概要 | 採用の理由 |
 | --- | --- | --- |

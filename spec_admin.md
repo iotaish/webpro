@@ -9,7 +9,7 @@
 
 | 項目 | 仕様 |
 | --- | --- |
-| 実行ランタイム | Node.js（標準組み込み `node:sqlite` を利用） |
+| 実行ランタイム | Node.js（標準組み込み `node:sqlite` を利用、動作確認済み: `v26.12.1`） |
 | モジュール方式 | CommonJS（`package.json` の `"type": "commonjs"`） |
 | 依存パッケージ | `express`, `ejs`, `@malloydata/malloy`, `@malloydata/db-duckdb`（バージョンは `package.json` 参照） |
 | 待ち受けポート | `8080`（`http://localhost:8080`、環境変数 `PORT` で上書き可） |
@@ -59,6 +59,7 @@
 ## 5. 既知の制約事項・留意点
 
 - **新規登録フォームのモデル選択肢（`/ai-audit`）**: `public/ai_audit_add.html` は静的 HTML のため、利用モデル選択肢は初期マスタ（`ai_models`）と手動同期している（編集画面 `views/ai_audit_edit.ejs` は DB の `ai_models` から動的に描画する）。
+- **DuckDB `sqlite` 拡張の初回取得（`/ai-audit`）**: ローカル環境に DuckDB の `sqlite` 拡張が未導入の場合、初回起動時の自動インストール（`INSTALL sqlite;`）にはネットワーク接続が必要となる（完全オフライン環境では `/ai-audit` が `500` エラーになる場合がある）。
 
 [spec-top]: spec.md
 [spec-user]: spec_user.md
