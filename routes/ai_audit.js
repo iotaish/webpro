@@ -26,27 +26,14 @@ if (!exists) {
   }
 }
 
-const ALLOWED_GRADES = ["Frontier", "Standard", "Mini"];
 const ALLOWED_BILLING_CYCLES = ["月額", "年額", "従量のみ"];
 const ALLOWED_STATUSES = ["継続中", "要見直し", "解約候補"];
-const VERDICT_OPTIONS = [
-  { value: "savings", label: "定額がお得（+$0以上）" },
-  { value: "api_cheaper", label: "API従量が割安（-$0未満）" }
-];
-const SORT_OPTIONS = [
-  { value: "id_asc", label: "ID 昇順（既定）", view: "detail_list" },
-  { value: "savings_asc", label: "差額 昇順（見直し優先）", view: "detail_by_savings_asc" },
-  { value: "savings_desc", label: "差額 降順（お得順）", view: "detail_by_savings_desc" },
-  { value: "sub_desc", label: "月額換算定額 降順", view: "detail_by_sub_desc" },
-  { value: "api_desc", label: "API理論額 降順", view: "detail_by_api_desc" }
-];
-const VIEW_OPTIONS = {
-  planCatalog: AI_PLAN_CATALOG,
-  grades: ALLOWED_GRADES,
-  billingCycles: ALLOWED_BILLING_CYCLES,
-  statuses: ALLOWED_STATUSES,
-  verdicts: VERDICT_OPTIONS,
-  sortOptions: SORT_OPTIONS
+const SORT_VIEWS = {
+  id_asc: "detail_list",
+  savings_asc: "detail_by_savings_asc",
+  savings_desc: "detail_by_savings_desc",
+  sub_desc: "detail_by_sub_desc",
+  api_desc: "detail_by_api_desc"
 };
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
 
@@ -101,39 +88,25 @@ function parseAiAuditPayload(body) {
 // 一覧・多軸絞り込み・並び替え・クロス集計
 router.get("/", async (req, res, next) => {
   try {
-    const filters = {
-      provider: String(req.query.provider ?? "").trim(),
-      grade: String(req.query.grade ?? "").trim(),
-      billingCycle: String(req.query.billingCycle ?? "").trim(),
-      status: String(req.query.status ?? "").trim(),
-      verdict: String(req.query.verdict ?? "").trim(),
-      q: String(req.query.q ?? "").trim()
-    };
-    const sortOption =
-      SORT_OPTIONS.find((opt) => opt.value === String(req.query.sort ?? "").trim()) || SORT_OPTIONS[0];
-
-    const providers = db.prepare(SQL.listProviders).all().map((row) => row.provider);
-    const whereClause = buildMalloyWhere(filters);
+    const rawSort = String(req.query.sort ?? "").trim();
+    const sort = Object.hasOwn(SORT_VIEWS, rawSort) ? rawSort : "id_asc";
+    const whereClause = buildMalloyWhere(req.query);
     const [data, summaryRows, crossSummary] = await Promise.all([
-      runMalloyView(sortOption.view, whereClause),
+      runMalloyView(SORT_VIEWS[sort], whereClause),
       runMalloyView("summary", whereClause),
       runMalloyView("cross_summary", whereClause)
     ]);
-    const summary = summaryRows[0] || {
-      itemCount: 0,
-      totalSubUsd: 0,
-      totalApiUsd: 0,
-      totalSavingsUsd: 0
-    };
 
     res.render("ai_audit", {
-      ...VIEW_OPTIONS,
-      ...filters,
       data,
-      summary,
+      summary: summaryRows[0] || { itemCount: 0, totalSubUsd: 0, totalApiUsd: 0, totalSavingsUsd: 0 },
       crossSummary,
-      providers,
-      sort: sortOption.value
+      planCatalog: AI_PLAN_CATALOG,
+      providers: db.prepare(SQL.listProviders).all().map((row) => row.provider),
+      billingCycles: ALLOWED_BILLING_CYCLES,
+      statuses: ALLOWED_STATUSES,
+      query: req.query,
+      sort
     });
   } catch (err) {
     next(err);

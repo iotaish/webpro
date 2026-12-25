@@ -60,7 +60,7 @@
           <select id="filter-provider" name="provider">
             <option value="">すべて</option>
             <% for (let p of providers) { %>
-              <option value="<%= p %>" <%= provider === p ? "selected" : "" %>><%= p %></option>
+              <option value="<%= p %>" <%= query.provider === p ? "selected" : "" %>><%= p %></option>
             <% } %>
           </select>
         </label>
@@ -69,9 +69,9 @@
           モデル階級
           <select id="filter-grade" name="grade">
             <option value="">すべて</option>
-            <% for (let g of grades) { %>
-              <option value="<%= g %>" <%= grade === g ? "selected" : "" %>><%= g %></option>
-            <% } %>
+            <option value="Frontier" <%= query.grade === "Frontier" ? "selected" : "" %>>Frontier</option>
+            <option value="Standard" <%= query.grade === "Standard" ? "selected" : "" %>>Standard</option>
+            <option value="Mini" <%= query.grade === "Mini" ? "selected" : "" %>>Mini</option>
           </select>
         </label>
 
@@ -80,7 +80,7 @@
           <select id="filter-billingCycle" name="billingCycle">
             <option value="">すべて</option>
             <% for (let c of billingCycles) { %>
-              <option value="<%= c %>" <%= billingCycle === c ? "selected" : "" %>><%= c %></option>
+              <option value="<%= c %>" <%= query.billingCycle === c ? "selected" : "" %>><%= c %></option>
             <% } %>
           </select>
         </label>
@@ -90,7 +90,7 @@
           <select id="filter-status" name="status">
             <option value="">すべて</option>
             <% for (let s of statuses) { %>
-              <option value="<%= s %>" <%= status === s ? "selected" : "" %>><%= s %></option>
+              <option value="<%= s %>" <%= query.status === s ? "selected" : "" %>><%= s %></option>
             <% } %>
           </select>
         </label>
@@ -99,24 +99,25 @@
           損益判定
           <select id="filter-verdict" name="verdict">
             <option value="">すべて</option>
-            <% for (let v of verdicts) { %>
-              <option value="<%= v.value %>" <%= verdict === v.value ? "selected" : "" %>><%= v.label %></option>
-            <% } %>
+            <option value="savings" <%= query.verdict === "savings" ? "selected" : "" %>>定額がお得（+$0以上）</option>
+            <option value="api_cheaper" <%= query.verdict === "api_cheaper" ? "selected" : "" %>>API従量が割安（-$0未満）</option>
           </select>
         </label>
 
         <label for="filter-sort">
           並び順
           <select id="filter-sort" name="sort">
-            <% for (let opt of sortOptions) { %>
-              <option value="<%= opt.value %>" <%= sort === opt.value ? "selected" : "" %>><%= opt.label %></option>
-            <% } %>
+            <option value="id_asc" <%= sort === "id_asc" ? "selected" : "" %>>ID 昇順（既定）</option>
+            <option value="savings_asc" <%= sort === "savings_asc" ? "selected" : "" %>>差額 昇順（見直し優先）</option>
+            <option value="savings_desc" <%= sort === "savings_desc" ? "selected" : "" %>>差額 降順（お得順）</option>
+            <option value="sub_desc" <%= sort === "sub_desc" ? "selected" : "" %>>月額換算定額 降順</option>
+            <option value="api_desc" <%= sort === "api_desc" ? "selected" : "" %>>API理論額 降順</option>
           </select>
         </label>
 
         <label for="filter-keyword" class="grow">
           検索
-          <input type="search" id="filter-keyword" name="q" value="<%= q %>" placeholder="サービス名・モデル名・プロバイダ・メモ">
+          <input type="search" id="filter-keyword" name="q" value="<%= query.q || "" %>" placeholder="サービス名・モデル名・プロバイダ・メモ">
         </label>
 
         <footer>
