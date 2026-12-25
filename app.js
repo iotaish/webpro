@@ -23,6 +23,17 @@ app.use("/ai-audit", aiAuditRouter);
 
 const APP_PREFIXES = ["/classes", "/backlog", "/ai-audit"];
 
+app.use((req, res) => {
+  const listUrl = APP_PREFIXES.find((prefix) => req.path.startsWith(prefix)) || null;
+  res.status(404).render("error", {
+    title: "ページが見つかりません",
+    error: "指定されたページは存在しません。",
+    backUrl: null,
+    listUrl,
+    active: listUrl ? listUrl.slice(1) : ""
+  });
+});
+
 app.use((err, req, res, next) => {
   console.error(err);
   const listUrl = APP_PREFIXES.find((prefix) => req.path.startsWith(prefix)) || null;
