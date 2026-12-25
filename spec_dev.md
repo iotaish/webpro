@@ -47,6 +47,8 @@
 
 ## 2. システム1：授業・時間割管理（`/classes`）
 
+履修授業の時間割情報（科目名・曜日・時限・教室・担当教員・単位数・メモ）を SQLite に永続化し、一覧・曜日/キーワード絞り込み・合計単位数確認・CRUD 操作を提供するシステムである。
+
 ### 2.1. 関連ファイル
 
 - サーバ: `app.js`, `routes/classes.js`, `lib/db.js`, `lib/seeds.js`
@@ -85,7 +87,7 @@
 ### 2.4. リソースごとの画面構成・検索仕様
 
 - **一覧・絞り込み（`GET /classes`）**: 上部にサマリバー（表示件数・合計単位数）、追加ボタン、絞り込みフォーム（曜日 `day`・検索欄 `q`）、一覧テーブル（ID・科目名・曜日・時限・教室・単位・操作）を配置する。曜日一致および `LOWER(course / room / teacher / memo) LIKE :like` の部分一致で絞り込み、`id` 昇順で取得する。
-- **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（API 等の直接送信で任意数値欄が未指定の場合は `parseClassPayload()` が既定値を補完する）。
+- **新規追加（`public/classes_add.html`）**: 初期値（曜日 `金`、単位数 `2`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を定義リスト形式（`<dl>`）で表示し、編集画面は既存値を初期入力する。削除確認画面では対象授業の ID・科目名・曜日・時限・教室を確認表示する。
 
 ### 2.5. 画面遷移図
@@ -141,6 +143,8 @@ flowchart LR
 
 ## 3. システム2：積みゲー・積読リスト（`/backlog`）
 
+未消化のゲームや書籍（タイトル・種別・媒体・積み年数・想定所要時間・ステータス・メモ）を SQLite に永続化し、一覧・種別/ステータス/キーワード絞り込み・未消化時間集計・CRUD 操作を提供するシステムである。
+
 ### 3.1. 関連ファイル
 
 - サーバ: `app.js`, `routes/backlog.js`, `lib/db.js`, `lib/seeds.js`
@@ -179,7 +183,7 @@ flowchart LR
 ### 3.4. リソースごとの画面構成・集計仕様
 
 - **一覧・絞り込み（`GET /backlog`）**: 上部にサマリバー（表示件数・未消化の想定時間合計）、追加ボタン、絞り込みフォーム（種別 `type`・ステータス `status`・検索欄 `q`）、一覧テーブル（ID・タイトル・種別・媒体・積み年数・想定時間・ステータス・操作）を配置する。「未消化の想定時間」は `未着手` または `進行中` のみ合算する。検索は種別・ステータス一致および `LOWER(title / platform / memo) LIKE :like` の部分一致で、`id` 昇順で取得する。
-- **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（直接送信で未指定時は `parseBacklogPayload()` が既定値を補完する）。
+- **新規追加（`public/backlog_add.html`）**: 初期値（種別 `ゲーム`、積み年数 `0`、想定所要時間 `10`、ステータス `未着手`）および `required` 属性付きフォームを表示し、サーバ側で必須・選択肢・範囲・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面では ID を含む全 8 項目を定義リスト形式（`<dl>`）で表示し、編集画面は既存値を初期入力する。削除確認画面では対象アイテムの ID・タイトル・種別・媒体・ステータスを確認表示する。
 
 ### 3.5. 画面遷移図
@@ -234,6 +238,8 @@ flowchart LR
 ※ 全画面に共通ヘッダ（`views/_nav.ejs`）を配置しており、各システムの一覧画面（`/classes`・`/backlog`・`/ai-audit`）へ常時遷移できる（視認性のため本図では省略）。図中の「404 画面」は `views/error.ejs` ではなく、各テンプレート（`views/backlog_detail.ejs` / `views/backlog_edit.ejs` / `views/backlog_delete.ejs`）の `!data` 分岐で描画する。
 
 ## 4. システム3：AIサブスク・API従量コスト監査（`/ai-audit`）
+
+AI サブスクリプション定額料金と API 従量利用時の理論額をモデル単価マスタ（`ai_models`）と結合して比較し、Malloy + DuckDB による多軸絞り込み・並び替え・クロス集計と CRUD 操作を提供するシステムである。
 
 ### 4.1. 関連ファイル
 
@@ -294,8 +300,12 @@ flowchart LR
 
 ### 4.4. リソースごとの画面構成・検索／集計仕様
 
-- **一覧・絞り込み・並び替え・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（プロバイダ `provider`・モデル階級 `grade`・契約周期 `billingCycle`・監査ステータス `status`・損益判定 `verdict`・並び順 `sort`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`provider` 選択肢は `sql/ai_audit.sql` の `listProviders` で `ai_models` から動的に取得し、`verdict` は `savings` / `api_cheaper`、`sort` は `id_asc`（既定）/ `savings_asc` / `savings_desc` / `sub_desc` / `api_desc` を受け付ける（不正な `sort` 値は `id_asc` へフォールバック）。5 つの絞り込み値（`provider` / `grade` / `billingCycle` / `status` / `verdict`）のいずれかが許可リスト外の場合は Malloy クエリを実行せず 0 件として描画し、許可値の場合は `buildMalloyWhere()` で組み立てた同一 `where` 条件（各項目一致および `lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を対応する詳細ビュー・`summary`・`cross_summary` に渡してインメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は Malloy 側の `gradeOrder` ディメンションで `Frontier` → `Standard` → `Mini` に並べる。
-- **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（直接送信で未指定時は `parseAiAuditPayload()` が既定値を補完する）。
+- **一覧・絞り込み・並び替え・クロス集計（`GET /ai-audit`）**:
+   - **画面構成**: サマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込み／並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンスを配置する。
+   - **絞り込み条件**: `provider`（`sql/ai_audit.sql` の `listProviders` で `ai_models` から動的取得）・`grade`・`billingCycle`・`status`・`verdict`（`savings` / `api_cheaper`）・`q`（`serviceName` / `modelName` / `provider` / `memo` の部分一致）。
+   - **並び替え条件**: `sort`（`id_asc` [既定] / `savings_asc` / `savings_desc` / `sub_desc` / `api_desc`。不正値は `id_asc` へフォールバック）。
+   - **集計実行**: `buildMalloyWhere()` で組み立てた同一 `where` 条件を選択済み詳細ビュー・`summary`・`cross_summary` に渡し、インメモリ DuckDB 上で並列実行する（`cross_summary` は `gradeOrder` で `Frontier` → `Standard` → `Mini` 順）。
+- **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（未指定項目はサーバ側で既定値を補完）。
 - **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を定義リスト形式（`<dl>`）で表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
 ### 4.5. 画面遷移図

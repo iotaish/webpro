@@ -28,7 +28,7 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
    - [x] プラン体系調査反映・単価 `1M` 表記削除・全アプリ UI 洗練（#50） :computer:
    - [x] 全 16 画面の `viewport` 対応・セマンティック HTML 刷新・台帳風デザインシステム適用（#53, #54, #55） :computer:
    - [x] 全 `.js` ファイル先頭 `"use strict";` 設定および各ルートの動作確認 :computer:
-   - [x] `GET /` リダイレクト・共通エラー画面ヘッダ統合・ID 検証厳格化・Malloy 改行エスケープ・許可リスト検証・更新時 `id` 保護 :computer:
+   - [x] `GET /` リダイレクト・共通エラー画面ヘッダ統合・ID 検証厳格化・Malloy 改行エスケープ・更新時 `id` 保護 :computer:
    - [x] `/ai-audit` の Malloy 多軸絞り込み・並び替え機能追加 :computer:
    - [x] `app5.js` を廃止し `app.js` + `routes/` + `lib/` の CommonJS モジュール構成へ分割・過去演習ルート整理 :computer:
 - [x] 3. 仕様書（第1部〜第3部）の最終仕上げ
