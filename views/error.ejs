@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="/public/app.css">
 </head>
 <body>
+  <%- include("_nav", { active: typeof active !== "undefined" ? active : "" }) %>
+
   <main class="narrow">
     <section class="sheet danger">
       <h1><%= typeof title !== "undefined" ? title : "入力エラー" %></h1>
