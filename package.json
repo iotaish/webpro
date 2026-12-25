@@ -2,11 +2,11 @@
   "name": "node-http-server",
   "version": "1.0.0",
   "description": "Node.js example server starter project",
-  "main": "app5.js",
+  "main": "app.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node app5.js",
-    "br": "bun app5.js"
+    "start": "node app.js",
+    "br": "bun app.js"
   },
   "dependencies": {
     "@malloydata/db-duckdb": "^0.0.437",
