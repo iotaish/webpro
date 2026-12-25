@@ -35,7 +35,7 @@
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
 
-- **共通エントリポイント**: `GET /` へのアクセスは `/classes` へ `302` リダイレクトする。
+- **共通エントリポイント・内部構成**: `GET /` へのアクセスは `/classes` へ `302` リダイレクトする。`app5.js` は単一ファイル構成を維持しつつ、`initSqliteDb()`・`registerCrudRoutes()`・`asyncRoute()` により 3 アプリ共通の DB 初期化と CRUD ルート契約（一覧以外の 7 ルート）を一元化している。
 
 ## 2. システム1：授業・時間割管理（`/classes`）
 
@@ -268,14 +268,14 @@ flowchart LR
    - **モデル結合（`join_one`）**: `malloy/ai_audit.malloy` 上で `ai_audits` と `ai_models` を `join_one: ai_models with modelId` により結合する。
    - **月額換算定額（`monthlySubCostUsd`）**: `billingCycle` が `年額` の場合は `contractFeeUsd / 12.0`、`月額` の場合は `contractFeeUsd`、`従量のみ` の場合は `0.0` として Malloy ディメンションで算出する。
    - **API 理論額（`apiEquivalentUsd`）**: `inputTokensM * ai_models.inputPricePer1M + outputTokensM * ai_models.outputPricePer1M` として Malloy ディメンションで算出する。
-   - **定額 vs API 理論額の損益（`savingsUsd`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値は定額プランの割安（元が取れている状態）、負値は API 従量より割高であることを示す。
-   - **Malloy 3 ビューによる参照統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、Malloy 上で `detail_list`（一覧・詳細・編集・削除確認用）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）の各ビューを実行する。
+   - **定額 vs API 理論額の損益（`savingsUsd` / `costVerdict`）**: `apiEquivalentUsd - monthlySubCostUsd` とし、正値（0 以上）は定額プランの割安（`costVerdict = 'savings'`）、負値（0 未満）は API 従量より割高（`costVerdict = 'api_cheaper'`）であることを示す。
+   - **Malloy ビューによる参照・並び替え・集計の統一**: インメモリ DuckDB から `data/ai_audit.db` を `ATTACH ... (TYPE SQLITE, READ_ONLY)` して `ai_models` / `ai_audits` ビューを貼り、共通射影 `detail_base` から派生した 5 つのソート済みビュー（`detail_list` / `detail_by_savings_asc` / `detail_by_savings_desc` / `detail_by_sub_desc` / `detail_by_api_desc`）、`summary`（件数・月額定額合計・API 理論額合計・差額合計）、`cross_summary`（プロバイダ × モデル階級クロス集計）を実行する。
 
 ### 4.3. ルート仕様
 
 | メソッド・パス | 概要 | クエリ / リクエストボディ | レスポンス |
 | --- | --- | --- | --- |
-| `GET /ai-audit` | 一覧・サマリ・クロス集計・絞り込み画面 | `?grade=階級&status=状態&q=キーワード` | HTML（`views/ai_audit.ejs`） |
+| `GET /ai-audit` | 一覧・サマリ・クロス集計・多軸絞り込み・並び替え画面 | `?provider=プロバイダ&grade=階級&billingCycle=契約周期&status=状態&verdict=損益判定&sort=並び順&q=キーワード` | HTML（`views/ai_audit.ejs`） |
 | `GET /ai-audit/create` | 新規追加フォーム誘導 | — | `/public/ai_audit_add.html` へリダイレクト |
 | `POST /ai-audit` | 新規監査レコード登録 | フォーム（`serviceName`, `modelId`, `billingCycle`, `contractFeeUsd?`, `inputTokensM?`, `outputTokensM?`, `status?`, `memo?`） | 成功時 `/ai-audit` へリダイレクト / 不正時 `400` |
 | `GET /ai-audit/:id` | 監査レコード詳細画面 | パス `id`（正の整数） | HTML（`views/ai_audit_detail.ejs` / 不在時 `404`） |
@@ -286,7 +286,7 @@ flowchart LR
 
 ### 4.4. リソースごとの画面構成・検索／集計仕様
 
-- **一覧・絞り込み・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（モデル階級 `grade`・監査ステータス `status`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`grade` / `status` が許可リスト外の場合は Malloy クエリを実行せず 0 件として描画し、許可値の場合は `buildMalloyWhere()` で組み立てた同一 `where` 条件（階級・ステータス一致、`lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を `detail_list` / `summary` / `cross_summary` に渡してインメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は Malloy 側の `gradeOrder` ディメンションで `Frontier` → `Standard` → `Mini` に並べる。
+- **一覧・絞り込み・並び替え・クロス集計（`GET /ai-audit`）**: 上部にサマリカード（表示件数・月額定額合計・API 理論額合計・差額と損益判定）、追加ボタン、絞り込みフォーム（プロバイダ `provider`・モデル階級 `grade`・契約周期 `billingCycle`・監査ステータス `status`・損益判定 `verdict`・並び順 `sort`・検索欄 `q`）、一覧テーブル、クロス集計テーブル、折りたたみ式のプラン体系リファレンスを配置する。`provider` 選択肢は `sql/ai_audit.sql` の `listProviders` で `ai_models` から動的に取得し、`verdict` は `savings` / `api_cheaper`、`sort` は `id_asc`（既定）/ `savings_asc` / `savings_desc` / `sub_desc` / `api_desc` を受け付ける（不正な `sort` 値は `id_asc` へフォールバック）。5 つの絞り込み値（`provider` / `grade` / `billingCycle` / `status` / `verdict`）のいずれかが許可リスト外の場合は Malloy クエリを実行せず 0 件として描画し、許可値の場合は `buildMalloyWhere()` で組み立てた同一 `where` 条件（各項目一致および `lower(serviceName / modelName / provider / memo) ~ '%キーワード%'` 部分一致）を対応する詳細ビュー・`summary`・`cross_summary` に渡してインメモリ DuckDB 上で並列実行する。`cross_summary` の階級順は Malloy 側の `gradeOrder` ディメンションで `Frontier` → `Standard` → `Mini` に並べる。
 - **新規追加（`public/ai_audit_add.html`）**: 初期値（`modelId=2`, 契約周期 `月額`, 契約額 `20`, トークン数 `0`, ステータス `継続中`）および `required` 属性付きフォームを表示し、サーバ側で `ai_models` 存在チェック・数値範囲検証（`0`〜`10000`）・複合 `UNIQUE` 制約を検証する（直接送信で未指定時は `parseAiAuditPayload()` が既定値を補完する）。
 - **詳細・編集・削除確認**: 詳細画面は Malloy の `detail_list` ビューから取得した全項目（API 単価・月額換算定額・API 理論額・差額を含む）を定義リスト形式（`<dl>`）で表示する。編集画面は DB の `ai_models` 一覧を動的に反映し、削除確認画面では ID・サービス名・利用モデル・月額換算定額・API 理論額・ステータスを確認表示する。
 
