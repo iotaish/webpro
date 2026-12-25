@@ -30,7 +30,7 @@
 ├── sql/                            # 外部 SQL クエリ定義（-- name: 区切り）
 │   └── <resource>.sql              # 各アプリ用のテーブル定義・CRUD・検索クエリ
 ├── malloy/                         # OLAP セマンティックモデル定義
-│   └── ai_audit.malloy             # /ai-audit 用セマンティックモデル（一覧・詳細・サマリ・クロス集計）
+│   └── ai_audit.malloy             # /ai-audit 用セマンティックモデル（一覧・並び替え・詳細・サマリ・クロス集計）
 ├── public/                         # 静的ファイル（新規追加フォーム HTML・CSS）
 │   ├── app.css                     # 全アプリ共通スタイルシート
 │   └── <resource>_add.html         # 各アプリの新規追加フォーム
@@ -302,7 +302,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  list["一覧・クロス集計・絞り込み<br/>GET /ai-audit"]
+  list["一覧・絞り込み・並び替え・クロス集計<br/>GET /ai-audit"]
   detail["詳細表示<br/>GET /ai-audit/:id"]
   create["新規登録<br/>GET /ai-audit/create"]
   create_proc(["新規登録処理<br/>POST /ai-audit"])
@@ -365,10 +365,10 @@ flowchart LR
 | --- | --- | --- |
 | `node:sqlite`（`DatabaseSync`） | Node.js 標準組み込みの同期型 SQLite データベースモジュール | 追加の外部 npm パッケージやネイティブビルドを不要にしつつ、Node.js 標準機能だけでデータをファイル永続化（`.db`）できるため採用。 |
 | SQL（`sql/*.sql` 外出し・プリペアドステートメント） | リレーショナル DB に対するクエリ言語。`sql/*.sql` に `-- name:` 区切りで外出しし、`db.prepare()` でパラメータ化して実行する | 授業ではメモリ内配列のみ扱ったが、永続化データに対する SQL インジェクション対策、および JS コードからの SQL 文字列分離による保守性向上のため採用。 |
-| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_list` / `summary` / `cross_summary`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
+| Malloy（`malloy/*.malloy` によるセマンティック定義・OLAP 集計） | リレーション（`join_one`）・計算ディメンション・メジャー・ビューを宣言的に記述し、バックエンド上で参照・集計を実行する OLAP／セマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデル（`detail_base` 派生 5 ビュー / `summary` / `cross_summary` / `costVerdict`）へ統一し、SQL・JS・EJS へのロジック分散を防ぎつつ OLTP と OLAP の責務を明確に分離するため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向・ベクトル化実行エンジンを備えた組み込み型 OLAP データベース（今回は `:memory:` で使用） | Malloy の実行バックエンドとして、ディスク保存を行わずに高速な多次元集計（OLAP）をプロセス内で完結させるため採用。 |
 | `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外出しした SQL ファイル（`sql/*.sql`）や Malloy モデル（`malloy/ai_audit.malloy`）の読み込み、および DB 保存先ディレクトリ（`data/`）の自動作成を行うため採用。 |
-| `async` / `await`・`Promise.all` | 非同期処理を読みやすく記述し、複数の Promise を並列実行するための JavaScript 構文・API | `/ai-audit` において Malloy / DuckDB の `detail_list`・`summary`・`cross_summary` を並列実行し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
+| `async` / `await`・`Promise.all` | 非同期処理を読みやすく記述し、複数の Promise を並列実行するための JavaScript 構文・API | `/ai-audit` において Malloy / DuckDB の選択された詳細ビュー・`summary`・`cross_summary` を並列実行し、例外を Express のエラーハンドラへ正しく伝播させるため採用。 |
 | Express エラーハンドリングミドルウェア（4 引数）・HTTP `400` / `500` 応答 | `app.use((err, req, res, next) => ...)` 形式の集中例外処理と、入力不正（`400`）・内部エラー（`500`）の適切なステータスコード応答 | 予期しない例外時にサーバがクラッシュしたり生のスタックトレースが露出したりするのを防ぎ、共通エラー画面（`views/error.ejs`）を安定して返すため採用。 |
 | `process.env`・`SIGINT` / `SIGTERM` シグナルハンドリング | 環境変数による実行設定（`PORT`・各 DB パス）と、終了シグナル捕捉による後処理 | ポート競合の回避や検証用 DB の分離を容易にし、停止時に DuckDB 接続を安全にクローズするため採用。 |
 | EJS パーシャル機能（`<%- include("_nav", ...)`） | 共通テンプレート断片（`views/_nav.ejs`）を各画面から読み込む EJS の仕組み | 全画面（エラー画面を含む）のナビゲーションヘッダを 1 ファイルで一元管理し、リンク変更時の修正漏れを防ぐため採用。 |
