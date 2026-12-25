@@ -2,6 +2,7 @@
 
 - **ソースコードリポジトリ**: https://github.com/iotaish/webpro
 - **対象サーバファイル**: `app5.js`
+- **入口URL**: `http://localhost:8080/`（アクセス時は `/classes` へリダイレクト）
 
 ## 対象アプリケーション一覧
 
