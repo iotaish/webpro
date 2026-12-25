@@ -23,6 +23,14 @@ npm start
 
 起動後に `http://localhost:8080/` を開く。停止は `Ctrl + C`。
 
+## 主なファイル構成
+
+- `app.js`: エントリポイント（Express 設定・ルーター登録・起動/停止）
+- `routes/`: アプリ別ルーター（`classes.js`, `backlog.js`, `ai_audit.js`）
+- `lib/`: 共通処理・OLAP 接続・初期データ（`db.js`, `olap.js`, `seeds.js`）
+- `sql/`, `malloy/`: 外部 SQL / Malloy 定義
+- `views/`, `public/`: EJS テンプレート・静的 HTML / CSS
+
 ## ドキュメント
 
 - [仕様書トップ（目次・対象アプリ一覧）](spec.md)

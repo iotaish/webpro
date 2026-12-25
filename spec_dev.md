@@ -1,7 +1,7 @@
 # Webアプリケーション開発 仕様書（第3部：開発者向け仕様）
 
 - **ソースコードリポジトリ**: https://github.com/iotaish/webpro
-- **対象サーバファイル**: `app5.js`
+- **対象サーバファイル**: `app.js`
 - **仕様書全体**: [仕様書トップ（目次・対象アプリ一覧）][spec-top]
 - **関連文書**: [第1部：利用者向け仕様][spec-user] / [第2部：管理者向け仕様][spec-admin]
 
@@ -9,7 +9,15 @@
 
 ```text
 .
-├── app5.js                         # メインサーバ（EJS SSR ルーティング・フォーム処理）
+├── app.js                          # エントリポイント（Express 設定・ルーター登録・起動/停止）
+├── routes/                         # アプリ別の Express ルーター（各ファイルにルートを明示記述）
+│   ├── classes.js                  # /classes の CRUD・絞り込みルート
+│   ├── backlog.js                  # /backlog の CRUD・絞り込みルート
+│   └── ai_audit.js                 # /ai-audit の CRUD・多軸絞り込み・並び替えルート
+├── lib/                            # 共通ユーティリティ・OLAP 接続・初期データ
+│   ├── db.js                       # SQLite オープン・sql/*.sql 読込・入力検証ヘルパー
+│   ├── olap.js                     # DuckDB ATTACH + Malloy クエリ実行
+│   └── seeds.js                    # 初期データ配列・AI プラン一覧カタログ
 ├── package.json                    # 依存パッケージおよび起動スクリプト（npm start）
 ├── README.md                       # リポジトリ概要・起動手順・仕様書リンク
 ├── tasks.md                        # レポート作成タスクリスト
@@ -35,13 +43,13 @@
     └── <resource>_delete.ejs       # 削除確認画面テンプレート
 ```
 
-- **共通エントリポイント・内部構成**: `GET /` へのアクセスは `/classes` へ `302` リダイレクトする。`app5.js` は単一ファイル構成を維持しつつ、`initSqliteDb()`・`registerCrudRoutes()`・`asyncRoute()` により 3 アプリ共通の DB 初期化と CRUD ルート契約（一覧以外の 7 ルート）を一元化している。
+- **共通エントリポイント・内部構成**: `GET /` は `/classes` へ `302` リダイレクトする。エントリポイント `app.js` と `routes/`・`lib/` に責務分離した CommonJS モジュール構成とし、全 `.js` ファイル先頭に `"use strict";` を記載している（過去演習のサンプルルートはサーバから除去済み）。
 
 ## 2. システム1：授業・時間割管理（`/classes`）
 
 ### 2.1. 関連ファイル
 
-- サーバ: `app5.js`（`/classes` 系ルート）
+- サーバ: `app.js`, `routes/classes.js`, `lib/db.js`, `lib/seeds.js`
 - SQL: `sql/classes.sql`
 - テンプレート: `views/classes.ejs`, `views/classes_detail.ejs`, `views/classes_edit.ejs`, `views/classes_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/classes_add.html`
@@ -135,7 +143,7 @@ flowchart LR
 
 ### 3.1. 関連ファイル
 
-- サーバ: `app5.js`（`/backlog` 系ルート）
+- サーバ: `app.js`, `routes/backlog.js`, `lib/db.js`, `lib/seeds.js`
 - SQL: `sql/backlog.sql`
 - テンプレート: `views/backlog.ejs`, `views/backlog_detail.ejs`, `views/backlog_edit.ejs`, `views/backlog_delete.ejs`, `views/error.ejs`
 - 静的ファイル: `public/app.css`, `public/backlog_add.html`
@@ -229,7 +237,7 @@ flowchart LR
 
 ### 4.1. 関連ファイル
 
-- サーバ: `app5.js`（`/ai-audit` 系ルート）
+- サーバ: `app.js`, `routes/ai_audit.js`, `lib/db.js`, `lib/olap.js`, `lib/seeds.js`
 - SQL: `sql/ai_audit.sql`
 - Malloy: `malloy/ai_audit.malloy`
 - テンプレート: `views/ai_audit.ejs`, `views/ai_audit_detail.ejs`, `views/ai_audit_edit.ejs`, `views/ai_audit_delete.ejs`, `views/error.ejs`
@@ -365,6 +373,7 @@ flowchart LR
 | `process.env`・`SIGINT` / `SIGTERM` シグナルハンドリング | 環境変数による実行設定（`PORT`・各 DB パス）と、終了シグナル捕捉による後処理 | ポート競合の回避や検証用 DB の分離を容易にし、停止時に DuckDB 接続を安全にクローズするため採用。 |
 | EJS パーシャル機能（`<%- include("_nav", ...)`） | 共通テンプレート断片（`views/_nav.ejs`）を各画面から読み込む EJS の仕組み | 全画面（エラー画面を含む）のナビゲーションヘッダを 1 ファイルで一元管理し、リンク変更時の修正漏れを防ぐため採用。 |
 | HTML フォーム／セマンティック要素・レスポンシブ CSS | `<select>`, `<textarea>`, `<button>`, `<input type="search">`, `min`/`max`/`step`, `<header>`, `<nav>`, `<main>`, `<dl>`, `<search>`, `<details>`, WAI-ARIA 属性、`<meta name="viewport">`, CSS 変数・Grid・`@media` | 決まった選択肢のみの入力強制、文書構造の意味付け・アクセシビリティ向上、およびスマートフォンから PC 幅まで崩れず閲覧できる台帳風 UI を実現するため採用。 |
+| CommonJS モジュール分割（`module.exports` / `require('./...')`）・`express.Router()` | 自作ファイルを責務ごとに分割し、Express のルーター単位でベース URL にマウントする仕組み | 3 アプリのルート定義・DB 共通処理・OLAP 処理・初期データを分離し、1 ファイルあたりの見通しと保守性を高めるため採用。 |
 
 [spec-top]: spec.md
 [spec-user]: spec_user.md
