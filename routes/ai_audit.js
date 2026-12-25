@@ -40,6 +40,14 @@ const SORT_OPTIONS = [
   { value: "sub_desc", label: "月額換算定額 降順", view: "detail_by_sub_desc" },
   { value: "api_desc", label: "API理論額 降順", view: "detail_by_api_desc" }
 ];
+const VIEW_OPTIONS = {
+  planCatalog: AI_PLAN_CATALOG,
+  grades: ALLOWED_GRADES,
+  billingCycles: ALLOWED_BILLING_CYCLES,
+  statuses: ALLOWED_STATUSES,
+  verdicts: VERDICT_OPTIONS,
+  sortOptions: SORT_OPTIONS
+};
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
 
 function parseAiAuditPayload(body) {
@@ -93,17 +101,19 @@ function parseAiAuditPayload(body) {
 // 一覧・多軸絞り込み・並び替え・クロス集計
 router.get("/", async (req, res, next) => {
   try {
-    const provider = String(req.query.provider ?? "").trim();
-    const grade = String(req.query.grade ?? "").trim();
-    const billingCycle = String(req.query.billingCycle ?? "").trim();
-    const status = String(req.query.status ?? "").trim();
-    const verdict = String(req.query.verdict ?? "").trim();
-    const rawSort = String(req.query.sort ?? "").trim();
-    const sortOption = SORT_OPTIONS.find((opt) => opt.value === rawSort) || SORT_OPTIONS[0];
-    const q = String(req.query.q ?? "").trim();
+    const filters = {
+      provider: String(req.query.provider ?? "").trim(),
+      grade: String(req.query.grade ?? "").trim(),
+      billingCycle: String(req.query.billingCycle ?? "").trim(),
+      status: String(req.query.status ?? "").trim(),
+      verdict: String(req.query.verdict ?? "").trim(),
+      q: String(req.query.q ?? "").trim()
+    };
+    const sortOption =
+      SORT_OPTIONS.find((opt) => opt.value === String(req.query.sort ?? "").trim()) || SORT_OPTIONS[0];
 
     const providers = db.prepare(SQL.listProviders).all().map((row) => row.provider);
-    const whereClause = buildMalloyWhere({ provider, grade, billingCycle, status, verdict, q });
+    const whereClause = buildMalloyWhere(filters);
     const [data, summaryRows, crossSummary] = await Promise.all([
       runMalloyView(sortOption.view, whereClause),
       runMalloyView("summary", whereClause),
@@ -117,23 +127,13 @@ router.get("/", async (req, res, next) => {
     };
 
     res.render("ai_audit", {
+      ...VIEW_OPTIONS,
+      ...filters,
       data,
       summary,
       crossSummary,
-      planCatalog: AI_PLAN_CATALOG,
       providers,
-      grades: ALLOWED_GRADES,
-      billingCycles: ALLOWED_BILLING_CYCLES,
-      statuses: ALLOWED_STATUSES,
-      verdicts: VERDICT_OPTIONS,
-      sortOptions: SORT_OPTIONS,
-      provider,
-      grade,
-      billingCycle,
-      status,
-      verdict,
-      sort: sortOption.value,
-      q
+      sort: sortOption.value
     });
   } catch (err) {
     next(err);
