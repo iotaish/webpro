@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS classes (
 SELECT id, course, day, period, room, teacher, credits, memo
 FROM classes
 WHERE (:day = '' OR day = :day)
-  AND (:q = '' OR LOWER(course) LIKE '%' || LOWER(:q) || '%' OR LOWER(room) LIKE '%' || LOWER(:q) || '%' OR LOWER(teacher) LIKE '%' || LOWER(:q) || '%' OR LOWER(memo) LIKE '%' || LOWER(:q) || '%')
+  AND (:q = '' OR LOWER(course) LIKE '%' || LOWER(:q) || '%' ESCAPE '\' OR LOWER(room) LIKE '%' || LOWER(:q) || '%' ESCAPE '\' OR LOWER(teacher) LIKE '%' || LOWER(:q) || '%' ESCAPE '\' OR LOWER(memo) LIKE '%' || LOWER(:q) || '%' ESCAPE '\')
 ORDER BY id ASC;
 
 -- name: findById

@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { openSqliteDb, loadSqlQueries, parseId } = require("../lib/db");
+const { openSqliteDb, loadSqlQueries, parseId, escapeLike } = require("../lib/db");
 const { INITIAL_BACKLOG } = require("../lib/seeds");
 
 const router = express.Router();
@@ -58,7 +58,7 @@ router.get("/", (req, res) => {
   const type = String(req.query.type ?? "").trim();
   const status = String(req.query.status ?? "").trim();
   const q = String(req.query.q ?? "").trim();
-  const data = db.prepare(SQL.list).all({ type, status, q });
+  const data = db.prepare(SQL.list).all({ type, status, q: escapeLike(q) });
 
   res.render("backlog", { data, type, status, q });
 });
