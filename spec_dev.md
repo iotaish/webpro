@@ -300,7 +300,7 @@ AI サブスク定額料金と API 従量理論額をモデル単価マスタ（
    | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
    - **一意制約**: `UNIQUE(serviceName, modelId, billingCycle)` により重複登録・更新は HTTP `400` となる。
-   - **参照整合性**: SQL 定義上は `FOREIGN KEY (modelId) REFERENCES ai_models(id)` を宣言しているが、`PRAGMA foreign_keys` は有効化していないため、アプリ側（`SQL.findModelId`）で存在チェックし、不在時は HTTP `400` とする。
+   - **参照整合性**: `openSqliteDb()` で `PRAGMA foreign_keys = ON` を有効化しており、`FOREIGN KEY (modelId) REFERENCES ai_models(id)` 違反時は `constraintErrorMessage()` が捕捉して HTTP `400` を返す。
 
 3. **Malloy OLAP 計算・ビュー定義（`malloy/ai_audit.malloy`）**:
    - `join_one: ai_models with modelId` で単価マスタを結合する。
@@ -331,7 +331,7 @@ AI サブスク定額料金と API 従量理論額をモデル単価マスタ（
    - 画面: サマリカード、多軸絞り込み・並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンス（`views/ai_audit.ejs` に静的記述）を表示する。
 - **`GET /ai-audit/create` / `/public/ai_audit_add.html`**
    - 画面: 初期値（`modelId=2`・`月額`・`20`・トークン `0`・`継続中`）の静的フォームを表示し、`POST /ai-audit` へ送信する（モデル選択肢は `ai_models` 初期マスタと手動同期）。
-- **`POST /ai-audit`**: `parseAiAuditPayload()` で必須・`SQL.findModelId`・周期・ステータス・数値範囲（`0`〜`10000`）を検証し、`SQL.insertAudit` を実行する。成功時 `302 /ai-audit`、不正・重複時 `400`（`views/error.ejs`, `backUrl: "/ai-audit/create"`）。
+- **`POST /ai-audit`**: `parseAiAuditPayload()` で必須・周期・ステータス・数値範囲（`0`〜`10000`）を検証し、`SQL.insertAudit` を実行する（重複・`modelId` 不在は DB の `UNIQUE` / `FOREIGN KEY` 制約エラーとして `400` 応答）。成功時 `302 /ai-audit`、不正時 `400`（`views/error.ejs`, `backUrl: "/ai-audit/create"`）。
 - **`GET /ai-audit/:id`**: `parseId()` と Malloy `detail_list` で取得し、単価・月額換算定額・API 理論額・差額を含む全項目を `<dl>` で表示する（不在時 `404`）。
 - **`GET /ai-audit/edit/:id` / `POST /ai-audit/update/:id`**: `GET` は `detail_list` と `SQL.listModels` で編集フォームを描画（不在時 `404`）。`POST` は `SQL.findRawById` で存在確認（不在時 `404`）後に検証・`SQL.update` を実行し、成功時 `302 /ai-audit/:id`、不正・重複時は `400` で再描画する。
 - **`GET /ai-audit/delete/:id` / `POST /ai-audit/delete/:id`**: `GET` は `detail_list` で ID・サービス名・モデル・月額換算定額・API 理論額・ステータスを確認表示（不在時 `404`）。`POST` は `SQL.deleteById` を実行する（成功時 `302 /ai-audit`、不在時 `404`）。
