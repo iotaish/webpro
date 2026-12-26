@@ -32,6 +32,14 @@ const SORT_VIEWS = {
   api_desc: "list_api_desc"
 };
 const DUP_ERROR = "同じサービス・利用モデル・契約周期の監査データがすでに登録されています。";
+const MODEL_ERROR = "指定された利用モデルが存在しません。";
+
+function constraintErrorMessage(err) {
+  const msg = err?.message || "";
+  if (msg.includes("UNIQUE constraint failed")) return DUP_ERROR;
+  if (msg.includes("FOREIGN KEY constraint failed")) return MODEL_ERROR;
+  return null;
+}
 
 function parseAiAuditPayload(body) {
   const data = body || {};
@@ -46,10 +54,6 @@ function parseAiAuditPayload(body) {
 
   if (!serviceName || !modelId || !billingCycle) {
     return { error: "サービス・プラン名・利用モデル・契約周期は必須です。" };
-  }
-  const modelExists = db.prepare(SQL.findModelId).get({ id: modelId });
-  if (!modelExists) {
-    return { error: "指定された利用モデルが存在しません。" };
   }
   if (!ALLOWED_BILLING_CYCLES.includes(billingCycle)) {
     return { error: "契約周期は 月額 / 年額 / 従量のみ のいずれかを指定してください。" };
@@ -160,8 +164,9 @@ router.post("/", (req, res) => {
       db.prepare(SQL.insertAudit).run(value);
       return res.redirect("/ai-audit");
     } catch (err) {
-      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
-      error = DUP_ERROR;
+      const constraintError = constraintErrorMessage(err);
+      if (!constraintError) throw err;
+      error = constraintError;
     }
   }
   return res.status(400).render("error", {
@@ -185,8 +190,9 @@ router.post("/update/:id", (req, res) => {
       db.prepare(SQL.update).run({ ...value, id });
       return res.redirect(`/ai-audit/${id}`);
     } catch (err) {
-      if (!err?.message?.includes("UNIQUE constraint failed")) throw err;
-      error = DUP_ERROR;
+      const constraintError = constraintErrorMessage(err);
+      if (!constraintError) throw err;
+      error = constraintError;
     }
   }
   return res.status(400).render("ai_audit_edit", {
