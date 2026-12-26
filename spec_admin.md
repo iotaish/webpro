@@ -20,7 +20,7 @@
 
 | 項目 | 仕様 |
 | --- | --- |
-| 実行ランタイム | Node.js `v22.5` 以上（標準組み込み `node:sqlite` を利用、動作確認済み: `v26.12.1`） |
+| 実行ランタイム | Node.js `v22.13` 以上（標準組み込み `node:sqlite` を利用、動作確認済み: `v26.12.1`） |
 | モジュール方式 | CommonJS（`package.json` の `"type": "commonjs"`） |
 | 依存パッケージ | `express`, `ejs`, `@malloydata/malloy`, `@malloydata/db-duckdb`（バージョンは `package.json` 参照） |
 | 待ち受けポート | `8080`（`http://localhost:8080`、環境変数 `PORT` で上書き可） |
@@ -79,17 +79,18 @@
 
 | 表示・症状 | 原因と対応 |
 | --- | --- |
-| `ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:sqlite` | Node.js のバージョンが古い。`node -v` で確認し、`v22.5` 以上へ更新する（動作確認済み: `v26.12.1`）。 |
+| `ERR_UNKNOWN_BUILTIN_MODULE: No such built-in module: node:sqlite` | Node.js のバージョンが古い。`node -v` で確認し、`v22.13` 以上へ更新する（動作確認済み: `v26.12.1`）。 |
 | `Error: Cannot find module 'express'` など | 依存パッケージが未導入。リポジトリルートで `npm install` を実行する。 |
 | `Error: listen EADDRINUSE: address already in use :::8080` | ポート `8080` を別プロセスが占有している。`lsof -i :8080` で確認・停止するか、環境変数 `PORT` で別ポートを指定する。 |
 | 起動済みだがブラウザで開けない | `https://` ではなく `http://localhost:8080/` で開いているか、サーバと同じ端末からアクセスしているか確認する。 |
 
 ### 4.2. HTTP エラー応答
 
-- **`400 Bad Request`**: 必須項目欠落・重複・範囲外の値など不正な入力時に返す（新規登録時は `views/error.ejs`、更新時は編集画面を再描画）。
+- **`400 Bad Request`**: 必須項目欠落・重複・範囲外の値など不正な入力時に返す（新規登録時は `views/error.ejs`、更新時は編集画面を再描画）。不正エンコードされた URL など Express / ミドルウェアが `4xx` として送出する不正リクエストも、`app.js` 末尾のエラーハンドラで `views/error.ejs` を返す。
 - **`404 Not Found`**:
    - 不正形式または未登録・削除済みの ID 指定時は、各テンプレート（`views/*_{detail,edit,delete}.ejs`）の `!data` 分岐で `404` を返す。
    - 未定義 URL へのアクセス時は、`app.js` 末尾のミドルウェアが `views/error.ejs` で `404` を返す（`/classes`・`/backlog`・`/ai-audit` 配下なら一覧リンクを表示）。
+- **`413 Payload Too Large`**: リクエストボディが上限（`express.urlencoded` の既定 100KB）を超えた場合、`app.js` 末尾のエラーハンドラが `views/error.ejs` で `413` を返す。
 - **`500 Internal Server Error`**: 予期しない例外時は共通エラーハンドラで捕捉し、`views/error.ejs` を返す。
 
 ## 5. 既知の制約事項・留意点
