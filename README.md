@@ -33,8 +33,7 @@ npm start
 
 ## ドキュメント
 
-- [仕様書トップ（目次・対象アプリ一覧）](spec.md)
-   - [第1部：利用者向け仕様](spec_user.md)
-   - [第2部：管理者向け仕様](spec_admin.md)
-   - [第3部：開発者向け仕様](spec_dev.md)
+- [利用者向け仕様書](spec_user.md)
+- [管理者向け仕様書](spec_admin.md)
+- [開発者向け仕様書](spec_dev.md)
 - [タスクリスト](tasks.md)

@@ -3,7 +3,7 @@
 Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーション開発および仕様書作成）の作業管理リスト。
 設計（仕様書）から実装・検証を経て、管理者・利用者向けドキュメントの仕上げと提出へ進む工程順で整理している。
 
-- **対象仕様書**: [spec.md](spec.md)（索引）/ [spec_user.md](spec_user.md)（第1部）/ [spec_admin.md](spec_admin.md)（第2部）/ [spec_dev.md](spec_dev.md)（第3部）
+- **対象仕様書**: [spec_user.md](spec_user.md)（利用者向け）/ [spec_admin.md](spec_admin.md)（管理者向け）/ [spec_dev.md](spec_dev.md)（開発者向け）
 - **対象システム**:
    1. 授業・時間割管理（`/classes`）
    2. 積みゲー・積読リスト（`/backlog`）
@@ -36,6 +36,7 @@ Webプログラミング（`keiyo2` 以外の 3 つの Web アプリケーショ
    - [x] 管理者向け仕様書（第2部）：インストール・起動/停止・DB 永続化・既知の制約事項の記述（#18, #44, #47） :writing_hand:
    - [x] 利用者向け仕様書（第1部）：代表システム `/classes` の操作手順・入力制限の記述（#18） :writing_hand:
    - [x] 仕様書を役割別 4 ファイル構成（`spec.md` / `spec_user.md` / `spec_admin.md` / `spec_dev.md`）へ分割（#58） :writing_hand:
+   - [x] レビュー反映：仕様書を役割別 3 ファイル構成（`spec_user.md` / `spec_admin.md` / `spec_dev.md`）へ統合し、ルート別処理詳細・FAQ・実装整合性を改善 :writing_hand:
    - [x] 利用者向け仕様書用のスクリーンショット取得・保存と画面イメージ組み込み :computer:
 - [ ] 4. 最終確認・提出
    - [x] 実装（`app.js` / `routes/` / `lib/` / `malloy/` / `views/` 等）と仕様書一式の整合確認 :computer:
