@@ -19,14 +19,18 @@ source: ai_audits is duckdb.table('ai_audits') extend {
       else 0.0
     apiEquivalentUsd is inputTokensM * ai_models.inputPricePer1M
       + outputTokensM * ai_models.outputPricePer1M
-    savingsUsd is apiEquivalentUsd - monthlySubCostUsd
+    savingsUsd is
+      pick null when billingCycle = '従量のみ'
+      else apiEquivalentUsd - monthlySubCostUsd
     searchText is lower(concat(serviceName, ' ', ai_models.modelName, ' ', ai_models.provider, ' ', memo))
     costVerdict is
-      pick 'savings' when savingsUsd >= 0
+      pick 'not_applicable' when billingCycle = '従量のみ'
+      pick 'savings'        when savingsUsd >= 0
       else 'api_cheaper'
 
   measure:
     itemCount is count()
+    comparableCount is count() { where: billingCycle != '従量のみ' }
     totalSubUsd is round(monthlySubCostUsd.sum(), 2)
     totalApiUsd is round(apiEquivalentUsd.sum(), 2)
     totalSavingsUsd is round(savingsUsd.sum(), 2)
@@ -58,13 +62,13 @@ source: ai_audits is duckdb.table('ai_audits') extend {
 
   view: cross_summary is {
     group_by: ai_models.provider, ai_models.grade, ai_models.gradeOrder
-    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
+    aggregate: itemCount, comparableCount, totalSubUsd, totalApiUsd, totalSavingsUsd
     order_by: provider asc, gradeOrder asc
     limit: 10000
   }
 
   view: list_base is {
-    aggregate: itemCount, totalSubUsd, totalApiUsd, totalSavingsUsd
+    aggregate: itemCount, comparableCount, totalSubUsd, totalApiUsd, totalSavingsUsd
     nest: crossSummary is cross_summary
   }
 

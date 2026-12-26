@@ -21,6 +21,7 @@
     <% } else { %>
       <%
         const savings = Number(data.savingsUsd || 0);
+        const isNotApplicable = data.costVerdict === "not_applicable";
         const isSavings = data.costVerdict === "savings";
         const signedSavings = `${savings >= 0 ? "+" : "-"}$${Math.abs(savings).toFixed(2)}`;
         const statusClass = data.status === "継続中" ? "success" : data.status === "要見直し" ? "warning" : "danger";
@@ -77,9 +78,13 @@
           </div>
           <div>
             <dt>定額 vs API 差額</dt>
-            <dd class="<%= isSavings ? "positive" : "negative" %>">
-              <%= signedSavings %>（<%= isSavings ? "定額がお得" : "API従量が割安" %>）
-            </dd>
+            <% if (isNotApplicable) { %>
+              <dd>対象外（従量のみ契約のため比較対象外）</dd>
+            <% } else { %>
+              <dd class="<%= isSavings ? "positive" : "negative" %>">
+                <%= signedSavings %>（<%= isSavings ? "定額がお得" : "API従量が割安" %>）
+              </dd>
+            <% } %>
           </div>
           <div>
             <dt>監査ステータス</dt>
