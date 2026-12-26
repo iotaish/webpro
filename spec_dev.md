@@ -397,19 +397,31 @@ flowchart LR
 
 ## 6. 授業で説明していない技術の概要と採用理由
 
+### 6.1. データ永続化・OLAP 分析基盤
+
 | 技術名 | 概要 | 採用の理由 |
 | --- | --- | --- |
 | `node:sqlite`（`DatabaseSync`） | Node.js 標準組み込みの同期型 SQLite モジュール | 外部パッケージ不要でファイル永続化できるため採用（3 アプリごとに `.db` ファイルを分離し独立性を確保）。 |
 | SQL（`sql/*.sql` 外出し・プリペアドステートメント） | `sql/*.sql` に `-- name:` 区切りで外出ししたクエリ（`UNIQUE`・`FOREIGN KEY` 宣言・`LOWER`/`LIKE`/`DISTINCT`）を `db.prepare()` で実行 | SQL インジェクション対策、および JS コードからの SQL 分離による保守性向上のため採用。 |
 | Malloy（`malloy/*.malloy`） | リレーション（`join_one`）・計算項目・ビューを宣言的に記述するセマンティッククエリ言語 | `/ai-audit` の一覧・詳細・サマリ・クロス集計を単一モデルに集約し、SQL・JS・EJS へのロジック分散を防ぐため採用。 |
 | DuckDB（`@malloydata/db-duckdb`） | 列指向の組み込み型 OLAP DB（`:memory:` で使用し、SQLite を読み取り専用 `ATTACH`） | Malloy の実行基盤としてディスク二重保存を避け、プロセス内で集計を完結させるため採用（`/ai-audit` 初回アクセス時に遅延初期化）。 |
-| `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外部 SQL / Malloy 定義の読み込みと、DB 保存先親ディレクトリの自動作成を行うため採用。 |
-| `async` / `await` | Promise ベースの非同期処理を簡潔に書く JS 構文 | Malloy / DuckDB の非同期クエリ実行と Express エラーハンドラへの例外伝播を明確にするため採用。 |
+
+### 6.2. サーバ構成・エラー処理・運用
+
+| 技術名 | 概要 | 採用の理由 |
+| --- | --- | --- |
+| CommonJS 分割・`express.Router()` | 責務別のファイル分割とルーター単位でのベース URL マウント | 3 アプリのルート定義・DB 処理・OLAP 処理・初期データを分離し、見通しと保守性を高めるため採用。 |
 | Express `400` / `404` / `500` ミドルウェア | 未定義 URL 用の 3 引数 `404` ミドルウェアと 4 引数エラーハンドラ（`err, req, res, next`） | 例外時のクラッシュやスタックトレース露出を防ぎ、`views/error.ejs` で一貫したエラー応答を返すため採用。 |
+| `async` / `await` | Promise ベースの非同期処理を簡潔に書く JS 構文 | Malloy / DuckDB の非同期クエリ実行と Express エラーハンドラへの例外伝播を明確にするため採用。 |
+| `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外部 SQL / Malloy 定義の読み込みと、DB 保存先親ディレクトリの自動作成を行うため採用。 |
 | `process.env`・`SIGINT` / `SIGTERM` 捕捉 | 環境変数による設定上書きと終了シグナル時の後処理 | ポート競合回避・検証 DB 分離を容易にし、停止時に DuckDB 接続を安全に閉じるため採用。 |
+
+### 6.3. テンプレート・UI 実装
+
+| 技術名 | 概要 | 採用の理由 |
+| --- | --- | --- |
 | EJS パーシャル（`<%- include("_nav", ...)`） | 共通ヘッダ断片（`views/_nav.ejs`）の読み込み機能 | 全画面（エラー画面含む）のナビゲーションを 1 ファイルで一元管理するため採用。 |
 | HTML セマンティック要素・レスポンシブ CSS | `<select>`, `<textarea>`, `<search>`, `<dl>`, `<details>`, `min`/`max`/`step`, WAI-ARIA, CSS 変数・Grid・`@media` | 入力制約・アクセシビリティ・モバイル対応の台帳風 UI をクライアント JS なしで実現するため採用。 |
-| CommonJS 分割・`express.Router()` | 責務別のファイル分割とルーター単位でのベース URL マウント | 3 アプリのルート定義・DB 処理・OLAP 処理・初期データを分離し、見通しと保守性を高めるため採用。 |
 
 [spec-user]: spec_user.md
 [spec-admin]: spec_admin.md
