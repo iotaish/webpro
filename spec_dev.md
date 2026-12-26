@@ -293,10 +293,10 @@ AI サブスク定額料金と API 従量理論額をモデル単価マスタ（
    | `serviceName` | `string`（`TEXT NOT NULL`） | サービス・プラン名（必須） |
    | `modelId` | `number`（`INTEGER NOT NULL`） | 利用モデル ID（必須、`ai_models.id` 参照） |
    | `billingCycle` | `string`（`TEXT NOT NULL`） | 契約周期（必須、`月額` / `年額` / `従量のみ`） |
-   | `contractFeeUsd` | `number`（`REAL NOT NULL DEFAULT 0`） | 契約額 USD（`0`〜`10000` の数値、フォーム `step="0.01"`、サーバは桁数制限なし） |
-   | `inputTokensM` | `number`（`REAL NOT NULL DEFAULT 0`） | 月間入力トークン数 M（同上） |
-   | `outputTokensM` | `number`（`REAL NOT NULL DEFAULT 0`） | 月間出力トークン数 M（同上） |
-   | `status` | `string`（`TEXT NOT NULL DEFAULT '継続中'`） | 監査ステータス（必須、`継続中` / `要見直し` / `解約候補`） |
+   | `contractFeeUsd` | `number`（`REAL NOT NULL DEFAULT 0`） | 契約額 USD（`0`〜`10000` の数値、未指定時 `0`、フォーム `step="0.01"`、サーバは桁数制限なし） |
+   | `inputTokensM` | `number`（`REAL NOT NULL DEFAULT 0`） | 月間入力トークン数 M（`0`〜`10000` の数値、未指定時 `0`、同上） |
+   | `outputTokensM` | `number`（`REAL NOT NULL DEFAULT 0`） | 月間出力トークン数 M（`0`〜`10000` の数値、未指定時 `0`、同上） |
+   | `status` | `string`（`TEXT NOT NULL DEFAULT '継続中'`） | 監査ステータス（必須、`継続中` / `要見直し` / `解約候補`、未指定時 `'継続中'`） |
    | `memo` | `string`（`TEXT NOT NULL DEFAULT ''`） | メモ（任意、既定値 `""`） |
 
    - **一意制約**: `UNIQUE(serviceName, modelId, billingCycle)` により重複登録・更新は HTTP `400` となる。
