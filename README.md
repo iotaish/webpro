@@ -12,7 +12,7 @@
 
 ## 起動方法
 
-Node.js `v22.5` 以上（`node:sqlite` 利用、動作確認済み: `v26.12.1`）が必要である。
+Node.js `v22.13` 以上（`node:sqlite` 利用、動作確認済み: `v26.12.1`）が必要である。
 
 ```sh
 git clone https://github.com/iotaish/webpro.git

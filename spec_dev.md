@@ -96,7 +96,7 @@
 ### 2.4. リソースごとの機能詳細
 
 - **`GET /classes`**
-   - サーバ: `day` と `q` を `SQL.list`（曜日一致 + `course`/`room`/`teacher`/`memo` の大文字小文字を区別しない部分一致、`id ASC`）へ渡して取得し、`classes.ejs` を描画する。
+   - サーバ: `day` と `q`（`escapeLike()` でエスケープ）を `SQL.list`（曜日一致 + `course`/`room`/`teacher`/`memo` の `ESCAPE '\'` 付き大文字小文字を区別しないリテラル部分一致、曜日・時限・`id` 昇順）へ渡して取得し、`classes.ejs` を描画する。
    - 画面: サマリ（件数・合計単位数）、絞り込みフォーム（`GET /classes`）、一覧テーブルを表示する。
 - **`GET /classes/create` / `/public/classes_add.html`**
    - サーバ: `/classes/create` は静的 HTML へ `302` リダイレクトする。
@@ -207,7 +207,7 @@ flowchart LR
 
 ### 3.4. リソースごとの機能詳細
 
-- **`GET /backlog`**: `type`・`status` 一致と `title`/`platform`/`memo` の部分一致（`SQL.list`、`id ASC`）で取得する。画面側で件数および「未消化の想定時間」（`未着手` / `進行中` のみ合算）を表示する。
+- **`GET /backlog`**: `type`・`status` 一致と `title`/`platform`/`memo` のリテラル部分一致（`escapeLike()` + `ESCAPE '\'`、`SQL.list`、`id ASC`）で取得する。画面側で件数および「未消化の想定時間」（`未着手` / `進行中` のみ合算）を表示する。
 - **`GET /backlog/create` / `/public/backlog_add.html`**: 初期値（種別 `ゲーム`・積み年数 `0`・想定所要時間 `10`・ステータス `未着手`）のフォームから `POST /backlog` へ送信する。
 - **`POST /backlog`**: `parseBacklogPayload()` で必須・選択肢・数値範囲（`yearsStacked`: `0`〜`50`, `estimatedHours`: `1`〜`1000`）を検証し、`SQL.insert` を実行する。成功時 `302 /backlog`、不正・重複時 `400`（`views/error.ejs`, `backUrl: "/backlog/create"`）。
 - **`GET /backlog/:id`**: `parseId()`・`SQL.findById` で取得し、全 8 項目を `<dl>` で表示する（不在時 `404`）。
@@ -306,8 +306,9 @@ AI サブスク定額料金と API 従量理論額をモデル単価マスタ（
    - `join_one: ai_models with modelId` で単価マスタを結合する。
    - `monthlySubCostUsd`: `年額` は `contractFeeUsd / 12.0`、`月額` は `contractFeeUsd`、`従量のみ` は `0.0`。
    - `apiEquivalentUsd`: `inputTokensM * inputPricePer1M + outputTokensM * outputPricePer1M`。
-   - `savingsUsd` / `costVerdict`: `apiEquivalentUsd - monthlySubCostUsd`（`>= 0` は `'savings'`、`< 0` は `'api_cheaper'`）。
-   - インメモリ DuckDB から `ai_audit.db` を読み取り専用 `ATTACH`（`/ai-audit` 初回アクセス時に遅延初期化）し、`detail_list` と `list_base` 派生の 5 一覧ビュー（`list_id_asc` / `list_savings_asc` / `list_savings_desc` / `list_sub_desc` / `list_api_desc`、いずれも上限 `10,000` 件、同値時は `id asc`）を実行する。
+   - `savingsUsd` / `costVerdict`: `従量のみ` は比較対象外（`savingsUsd = null`、`costVerdict = 'not_applicable'`）とし、定額契約のみ `apiEquivalentUsd - monthlySubCostUsd`（`>= 0` は `'savings'`、`< 0` は `'api_cheaper'`）を算出する。
+   - `comparableCount` / `totalSavingsUsd`: `comparableCount` で定額契約（`billingCycle != '従量のみ'`）の件数を集計し、`totalSavingsUsd` は `従量のみ`（`null`）を除外して合算する（`comparableCount === 0` のときは画面上で `—` / 比較対象外表示とする）。
+   - インメモリ DuckDB から `ai_audit.db` を読み取り専用 `ATTACH`（`/ai-audit` 初回アクセス時に遅延初期化）し、`detail_list` と `list_base` 派生の 5 一覧ビュー（`list_id_asc` / `list_savings_asc` / `list_savings_desc` / `list_sub_desc` / `list_api_desc`、いずれも上限 `10,000` 件、同値時は `id asc`、`savings` 系並び替えでは `null` の従量のみが末尾）を実行する。
 
 ### 4.3. ルート仕様
 
@@ -327,7 +328,7 @@ AI サブスク定額料金と API 従量理論額をモデル単価マスタ（
 ### 4.4. リソースごとの機能詳細
 
 - **`GET /ai-audit`**
-   - サーバ: `sort` を `SORT_VIEWS` で検証（不正値は `id_asc`）し、`buildMalloyWhere()`（`escapeMalloyLiteral()` で文字列をエスケープ）で組み立てた条件を該当 `list_*` ビューへ渡してサマリ・`cross_summary`（`gradeOrder` で `Frontier` → `Standard` → `Mini`）・明細を 1 クエリで取得する。プロバイダ選択肢のみ `SQL.listProviders` で SQLite から動的取得する。
+   - サーバ: `sort` を `SORT_VIEWS` で検証（不正値は `id_asc`）し、`buildMalloyWhere()`（`escapeMalloyLiteral()` で文字列をエスケープ、検索 `q` は `strpos()` によるリテラル部分一致、損益判定 `verdict` は `savings` / `api_cheaper` / `not_applicable` に対応）で組み立てた条件を該当 `list_*` ビューへ渡してサマリ・`cross_summary`（`gradeOrder` で `Frontier` → `Standard` → `Mini`）・明細を 1 クエリで取得する。プロバイダ選択肢のみ `SQL.listProviders` で SQLite から動的取得する。
    - 画面: サマリカード、多軸絞り込み・並び替えフォーム、一覧テーブル、クロス集計テーブル、折りたたみ式プラン体系リファレンス（`views/ai_audit.ejs` に静的記述）を表示する。
 - **`GET /ai-audit/create` / `/public/ai_audit_add.html`**
    - 画面: 初期値（`modelId=2`・`月額`・`20`・トークン `0`・`継続中`）の静的フォームを表示し、`POST /ai-audit` へ送信する（モデル選択肢は `ai_models` 初期マスタと手動同期）。
@@ -411,7 +412,7 @@ flowchart LR
 | 技術名 | 概要 | 採用の理由 |
 | --- | --- | --- |
 | CommonJS 分割・`express.Router()` | 責務別のファイル分割とルーター単位でのベース URL マウント | 3 アプリのルート定義・DB 処理・OLAP 処理・初期データを分離し、見通しと保守性を高めるため採用。 |
-| Express `400` / `404` / `500` ミドルウェア | 未定義 URL 用の 3 引数 `404` ミドルウェアと 4 引数エラーハンドラ（`err, req, res, next`） | 例外時のクラッシュやスタックトレース露出を防ぎ、`views/error.ejs` で一貫したエラー応答を返すため採用。 |
+| Express `400` / `404` / `413` / `500` ミドルウェア | 未定義 URL 用の 3 引数 `404` ミドルウェアと、`err.status`（`4xx`）を尊重する 4 引数エラーハンドラ（`err, req, res, next`） | 不正 URL・サイズ超過に適切な `4xx` を返し、例外時のクラッシュやスタックトレース露出を防いで `views/error.ejs` で一貫したエラー応答を返すため採用。 |
 | `async` / `await` | Promise ベースの非同期処理を簡潔に書く JS 構文 | Malloy / DuckDB の非同期クエリ実行と Express エラーハンドラへの例外伝播を明確にするため採用。 |
 | `node:fs` | Node.js 標準のファイルシステム操作モジュール | 外部 SQL / Malloy 定義の読み込みと、DB 保存先親ディレクトリの自動作成を行うため採用。 |
 | `process.env`・`SIGINT` / `SIGTERM` 捕捉 | 環境変数による設定上書きと終了シグナル時の後処理 | ポート競合回避・検証 DB 分離を容易にし、停止時に DuckDB 接続を安全に閉じるため採用。 |

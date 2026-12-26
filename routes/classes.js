@@ -1,7 +1,7 @@
 "use strict";
 
 const express = require("express");
-const { openSqliteDb, loadSqlQueries, parseId } = require("../lib/db");
+const { openSqliteDb, loadSqlQueries, parseId, escapeLike } = require("../lib/db");
 const { INITIAL_CLASSES } = require("../lib/seeds");
 
 const router = express.Router();
@@ -50,7 +50,7 @@ function parseClassPayload(body) {
 router.get("/", (req, res) => {
   const day = String(req.query.day ?? "").trim();
   const q = String(req.query.q ?? "").trim();
-  const data = db.prepare(SQL.list).all({ day, q });
+  const data = db.prepare(SQL.list).all({ day, q: escapeLike(q) });
 
   res.render("classes", { data, day, q });
 });

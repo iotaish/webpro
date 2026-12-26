@@ -13,7 +13,8 @@
     <%
       const totalSubUsd = Number(summary.totalSubUsd || 0);
       const totalApiUsd = Number(summary.totalApiUsd || 0);
-      const totalDiffUsd = Number(summary.totalSavingsUsd || 0);
+      const comparableCount = Number(summary.comparableCount || 0);
+      const totalDiffUsd = comparableCount > 0 ? Number(summary.totalSavingsUsd || 0) : null;
       const itemCount = Number(summary.itemCount || 0);
       const formatSignedUsd = (val) => {
         const n = Number(val || 0);
@@ -46,10 +47,14 @@
       </div>
       <div>
         <dt>定額 vs API 差額</dt>
-        <dd class="<%= totalDiffUsd >= 0 ? "positive" : "negative" %>">
-          <%= formatSignedUsd(totalDiffUsd) %>
-          <small><%= totalDiffUsd >= 0 ? "定額がお得" : "API従量が割安" %></small>
-        </dd>
+        <% if (comparableCount === 0) { %>
+          <dd>—<small>比較対象なし（従量のみ）</small></dd>
+        <% } else { %>
+          <dd class="<%= totalDiffUsd >= 0 ? "positive" : "negative" %>">
+            <%= formatSignedUsd(totalDiffUsd) %>
+            <small><%= totalDiffUsd >= 0 ? "定額がお得" : "API従量が割安" %>（定額契約 <%= comparableCount %> 件比較）</small>
+          </dd>
+        <% } %>
       </div>
     </dl>
 
@@ -101,6 +106,7 @@
             <option value="">すべて</option>
             <option value="savings" <%= query.verdict === "savings" ? "selected" : "" %>>定額がお得（+$0以上）</option>
             <option value="api_cheaper" <%= query.verdict === "api_cheaper" ? "selected" : "" %>>API従量が割安（-$0未満）</option>
+            <option value="not_applicable" <%= query.verdict === "not_applicable" ? "selected" : "" %>>対象外（従量のみ）</option>
           </select>
         </label>
 
@@ -158,7 +164,11 @@
                 <td class="nowrap"><%= row.billingCycle %></td>
                 <td class="num">$<%= Number(row.monthlySubCostUsd).toFixed(2) %></td>
                 <td class="num">$<%= Number(row.apiEquivalentUsd).toFixed(2) %></td>
-                <td class="num <%= row.costVerdict === "savings" ? "positive" : "negative" %>"><%= formatSignedUsd(row.savingsUsd) %></td>
+                <% if (row.costVerdict === "not_applicable") { %>
+                  <td class="num">—</td>
+                <% } else { %>
+                  <td class="num <%= row.costVerdict === "savings" ? "positive" : "negative" %>"><%= formatSignedUsd(row.savingsUsd) %></td>
+                <% } %>
                 <td><span class="tag <%= statusClass(row.status) %>"><%= row.status %></span></td>
                 <td class="row-actions">
                   <a href="/ai-audit/<%= row.id %>">詳細</a>
@@ -183,7 +193,7 @@
               <th scope="col" class="num">件数</th>
               <th scope="col" class="num">月額定額合計</th>
               <th scope="col" class="num">API理論額合計</th>
-              <th scope="col" class="num">定額 vs API 差額合計</th>
+              <th scope="col" class="num">定額 vs API 差額合計（定額のみ）</th>
             </tr>
           </thead>
           <tbody>
@@ -199,7 +209,11 @@
                   <td class="num"><%= summaryRow.itemCount %> 件</td>
                   <td class="num">$<%= Number(summaryRow.totalSubUsd).toFixed(2) %></td>
                   <td class="num">$<%= Number(summaryRow.totalApiUsd).toFixed(2) %></td>
-                  <td class="num <%= Number(summaryRow.totalSavingsUsd) >= 0 ? "positive" : "negative" %>"><%= formatSignedUsd(summaryRow.totalSavingsUsd) %></td>
+                  <% if (Number(summaryRow.comparableCount || 0) === 0) { %>
+                    <td class="num">—</td>
+                  <% } else { %>
+                    <td class="num <%= Number(summaryRow.totalSavingsUsd) >= 0 ? "positive" : "negative" %>"><%= formatSignedUsd(summaryRow.totalSavingsUsd) %></td>
+                  <% } %>
                 </tr>
               <% } %>
             <% } %>

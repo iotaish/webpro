@@ -35,11 +35,23 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  console.error(err);
+  if (res.headersSent) return next(err);
+  const rawStatus = err?.status ?? err?.statusCode;
+  const status = Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 500
+    ? rawStatus
+    : 500;
   const listUrl = APP_PREFIXES.find((prefix) => req.path.startsWith(prefix)) || null;
-  res.status(500).render("error", {
-    title: "サーバエラー",
-    error: "サーバ内部でエラーが発生しました。",
+  if (status >= 500) {
+    console.error(err);
+  }
+  const [title, error] = status === 413
+    ? ["送信サイズ超過", "送信されたデータが大きすぎます。"]
+    : status < 500
+      ? ["不正なリクエスト", "リクエストの形式が正しくありません。"]
+      : ["サーバエラー", "サーバ内部でエラーが発生しました。"];
+  res.status(status).render("error", {
+    title,
+    error,
     backUrl: null,
     listUrl,
     active: listUrl ? listUrl.slice(1) : ""

@@ -4,6 +4,9 @@
   "description": "Node.js example server starter project",
   "main": "app.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node app.js",
     "br": "bun app.js"
