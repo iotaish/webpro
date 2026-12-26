@@ -16,6 +16,7 @@
       const comparableCount = Number(summary.comparableCount || 0);
       const totalDiffUsd = comparableCount > 0 ? Number(summary.totalSavingsUsd || 0) : null;
       const itemCount = Number(summary.itemCount || 0);
+      const paygCount = itemCount - comparableCount;
       const formatSignedUsd = (val) => {
         const n = Number(val || 0);
         return `${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(2)}`;
@@ -43,11 +44,18 @@
       </div>
       <div>
         <dt>API 理論額合計</dt>
-        <dd>$<%= totalApiUsd.toFixed(2) %></dd>
+        <dd>
+          $<%= totalApiUsd.toFixed(2) %>
+          <% if (paygCount > 0) { %>
+            <small>従量のみ <%= paygCount %> 件を含む</small>
+          <% } %>
+        </dd>
       </div>
       <div>
         <dt>定額 vs API 差額</dt>
-        <% if (comparableCount === 0) { %>
+        <% if (itemCount === 0) { %>
+          <dd>—<small>該当データなし</small></dd>
+        <% } else if (comparableCount === 0) { %>
           <dd>—<small>比較対象なし（従量のみ）</small></dd>
         <% } else { %>
           <dd class="<%= totalDiffUsd >= 0 ? "positive" : "negative" %>">
