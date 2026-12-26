@@ -40,11 +40,6 @@ SELECT DISTINCT provider
 FROM ai_models
 ORDER BY provider ASC;
 
--- name: findModelId
-SELECT id
-FROM ai_models
-WHERE id = :id;
-
 -- name: findRawById
 SELECT id
 FROM ai_audits
